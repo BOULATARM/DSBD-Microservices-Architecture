@@ -20,7 +20,8 @@ integration requirements and validation responsibilities.
 |---|---|---|---|
 | Auth | Mouad Boulatar | [Auth](AUTH_CONTRACT.md) | Source-audited |
 | Shipping | Mouad Boulatar | [Shipping](SHIPPING_CONTRACT.md) | Source-audited |
-| Catalog | Ayoub | [Catalog](CATALOG_CONTRACT.md) | Owner confirmation required |
+| Catalog | HAMROUDI Ayoub | [Catalog](CATALOG_CONTRACT.md) | Source-audited / Catalog-only integrated path |
+| Analytics | HAMROUDI Ayoub | [Analytics](ANALYTICS_CONTRACT.md) | Source-audited / Catalog projection path |
 | Order | Rachida | [Order](ORDER_CONTRACT.md) | Owner confirmation required |
 | Inventory | To be confirmed | [Inventory](INVENTORY_CONTRACT.md) | Draft |
 | Payment | To be confirmed | [Payment](PAYMENT_CONTRACT.md) | Draft |
@@ -96,3 +97,14 @@ No new runtime tests were executed during this
 documentation phase.
 
 Full collective integration remains pending.
+
+## 8. Catalog and Analytics owner contribution
+
+Catalog2.0.0 and Analytics1.0.0 have independent public codebases and images.
+Their contracts below are based on the released implementation, not inferred
+from the historical LAB8 proposal. The focused integration evidence and limits
+are in [the integration report](../CATALOG_ANALYTICS_INTEGRATION.md).
+
+Supplier OAuth2 and Auth/Shipping analytics are **not integrated** with the
+current collective contracts. The registry's integrated label is limited to the
+specific Catalog→Kafka→Analytics path actually exercised.

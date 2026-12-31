@@ -1,0 +1,61 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: catalog-ownership-migrate
+  labels:
+    app: catalog
+    app.kubernetes.io/part-of: dsbd-catalog-analytics
+spec:
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      containers:
+      - name: migration
+        image: postgres:17-bookworm
+        command:
+        - /bin/sh
+        - -ec
+        - export PGPASSWORD="$(cat /run/secrets/catalog_app_password)"; exec psql
+          -X -w -h catalog-postgres -U catalog_app -d catalog_db -v ON_ERROR_STOP=1
+          -f /migrations/ownership.sql
+        volumeMounts:
+        - name: db
+          mountPath: /run/secrets
+          readOnly: true
+        - name: sql
+          mountPath: /migrations
+          readOnly: true
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+      volumes:
+      - name: db
+        secret:
+          secretName: catalog-db-secret
+          items:
+          - key: catalog_app_password
+            path: catalog_app_password
+      - name: sql
+        configMap:
+          name: catalog-postgres-init
+          items:
+          - key: "30-supplier-ownership.sql" # gitleaks:allow - ConfigMap SQL filename, not a credential
+            path: ownership.sql
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault

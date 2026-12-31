@@ -20,7 +20,7 @@ spec:
             - containerPort: 8080
           env:
             - name: GATEWAY_STATIC_SERVICES
-              value: '{"auth-service":"http://auth-service:8081","shipping-service":"http://shipping-service:9192"}'
+              value: '{"auth-service":"http://auth-service:8081","shipping-service":"http://shipping-service:9192","catalog-service":"http://catalog-service:8082"}'
             - name: GATEWAY_ALLOW_DYNAMIC_REGISTRATION
               value: "false"
           readinessProbe:

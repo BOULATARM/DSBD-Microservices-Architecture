@@ -1,0 +1,3 @@
+# Keep only new PostgreSQL deployment scripts executable/parseable on Windows mounts.
+/docker/final/catalog-postgres/*.sh text eol=lf
+/docker/final/catalog-postgres/*.sql text eol=lf
