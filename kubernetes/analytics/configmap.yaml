@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: analytics-config
+  labels:
+    app: analytics
+    app.kubernetes.io/part-of: dsbd-catalog-analytics
+data:
+  SERVER_ADDRESS: 0.0.0.0
+  ANALYTICS_PORT: '8087'
+  ANALYTICS_DATABASE_URL: jdbc:sqlite:/app/data/analytics.db
+  ANALYTICS_ENABLED_DOMAINS: catalog
+  ANALYTICS_CONSUMER_ENABLED: 'true'
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  ANALYTICS_TOPIC: catalog-events
+  ANALYTICS_GROUP_ID: catalog-analytics-final-v1

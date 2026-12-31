@@ -14,13 +14,14 @@ interfaces from proposed collective requirements.
 |---|---|---|---|
 | Auth | /auth | http://auth-service:8081 | Configured |
 | Shipping | /shipping | http://shipping-service:9192 | Configured |
-| Catalog | /catalog | http://catalog-service:8082 | Historical |
+| Catalog | /catalog | http://catalog-service:8082 | Owner/source confirmed; focused path |
+| Analytics | None (not exposed) | http://analytics-service:8087 | Catalog read model only |
 | Order | /orders | http://orders-service:8084 | Historical |
 | Inventory | /inventory | To be confirmed | Pending |
 | Payment | /payments | To be confirmed | Pending |
 
-The current Kubernetes static registry contains
-Auth and Shipping only.
+The Kubernetes static registry now contains Auth, Shipping and Catalog.
+Analytics is intentionally absent from the public Gateway.
 
 Other service addresses must be confirmed and added
 by their responsible developers.
@@ -154,7 +155,7 @@ deduplication.
 |---|---|---|
 | auth-events | UserCreated | Source-audited |
 | shipping-events | ShipmentCreated, ShipmentUpdated | Source-audited |
-| catalog-events | ProductCreated, ProductUpdated, ProductDeleted | Historical |
+| catalog-events | ProductCreated, ProductUpdated, ProductDeleted | Catalog/Analytics source-confirmed |
 
 Additional topics require owner confirmation.
 
@@ -206,7 +207,7 @@ perform Shipping cancellation.
 The historical architecture proposes event-driven
 read models based on Kafka.
 
-A future projection consumer should:
+A projection consumer should:
 
 - Validate schemaVersion.
 - Deduplicate eventId.
@@ -301,3 +302,31 @@ contract documentation phase.
 - Exactly-once delivery is not guaranteed.
 - Production-grade secret rotation and high
   availability require additional work.
+
+## 18. Catalog / Analytics final contribution and boundaries
+
+See [Catalog](CATALOG_CONTRACT.md), [Analytics](ANALYTICS_CONTRACT.md) and
+[targeted deployment evidence](../CATALOG_ANALYTICS_INTEGRATION.md).
+Catalog owns catalog_db/catalog; Analytics owns an independent SQLite read model.
+Their code remains outside this collective repository. Published version tags
+are catalog2.0.0 and analytics1.0.0, with public digests recorded in the contracts.
+
+The implemented CQRS-style read model covers accepted Catalog events. It is not
+the proposed collective dashboard or a globally validated Saga. Auth emits
+UserCreated while Analytics expects UserRegistered; Shipping lacks changeOrigin
+and uses ShipmentUpdated rather than ShipmentStatusChanged. These source-audited
+contracts are preserved, not silently rewritten. Their Analytics domains remain off.
+Orders' current producer requires owner confirmation.
+
+Collective opaque supplier tokens/products:write/introspection are incompatible
+with Catalog LAB9 Keycloak RS256 JWT/two scopes. No bridge is configured or
+introspection support claimed. The final baseline uses existing HS256 ADMIN
+authorization; supplier profile is off. A coordinated contract/new image is
+required to complete that path. JWT keys must align as Base64(UTF8(Auth raw key)).
+
+Historical LAB6/LAB8 Compose and all partner deployment assets remain unchanged,
+except the explicit Catalog entry added to the Gateway's static service map.
+The dedicated Compose file does not rebuild microservice images. Kubernetes
+bases may be placed in the same new collective namespace as its broker/Gateway;
+the isolated overlay does not silently connect a differently advertised broker.
+No historical namespace is modified by validation.

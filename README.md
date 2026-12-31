@@ -17,7 +17,7 @@ repository and Docker image.
 - API Gateway: FastAPI
 - Containerization: Docker
 - Orchestration: Kubernetes
-- Databases: PostgreSQL
+- Databases: PostgreSQL and SQLite (Analytics read model)
 - Event streaming: Apache Kafka
 - Messaging: RabbitMQ
 - Reverse proxy and TLS: NGINX
@@ -30,7 +30,8 @@ repository and Docker image.
 |---|---|---|
 | Auth | https://github.com/BOULATARM/Auth-Service | mouadboulatar/dsbd-auth:1.0.0 |
 | Shipping | https://github.com/BOULATARM/Shipping-Service | mouadboulatar/dsbd-shipping:1.0.0 |
-| Catalog | To be provided by its maintainer | Pending confirmation |
+| Catalog | https://github.com/ayoub-hamroudi/MSOA-E-Commerce-Catalog | hamroudi/catalog-service:2.0.0 |
+| Analytics | https://github.com/ayoub-hamroudi/MSOA-E-Commerce-Analytics | hamroudi/analytics-service:1.0.0 |
 | Order | To be provided by its maintainer | Pending confirmation |
 | Inventory | To be provided by its maintainer | Pending confirmation |
 | Payment | To be provided by its maintainer | Pending confirmation |
@@ -131,7 +132,8 @@ service-owner responsibilities.
 |---|---|---|
 | Auth | [Auth Contract](docs/contracts/AUTH_CONTRACT.md) | Source-audited |
 | Shipping | [Shipping Contract](docs/contracts/SHIPPING_CONTRACT.md) | Source-audited |
-| Catalog | [Catalog Contract](docs/contracts/CATALOG_CONTRACT.md) | Owner confirmation required |
+| Catalog | [Catalog Contract](docs/contracts/CATALOG_CONTRACT.md) | Source-audited; Catalog-only integration |
+| Analytics | [Analytics Contract](docs/contracts/ANALYTICS_CONTRACT.md) | Source-audited; Catalog projection path |
 | Order | [Order Contract](docs/contracts/ORDER_CONTRACT.md) | Owner confirmation required |
 | Inventory | [Inventory Contract](docs/contracts/INVENTORY_CONTRACT.md) | Draft |
 | Payment | [Payment Contract](docs/contracts/PAYMENT_CONTRACT.md) | Draft |
@@ -143,3 +145,29 @@ Historical semester documentation remains preserved.
 
 Full collective integration requires confirmation
 and validation by the participating service owners.
+
+## Catalog and Analytics final integration
+
+Owner: **HAMROUDI Ayoub**. Published Docker Hub repositories:
+[Catalog](https://hub.docker.com/r/hamroudi/catalog-service) and
+[Analytics](https://hub.docker.com/r/hamroudi/analytics-service).
+Version tags and verified manifest digests are recorded in the contracts.
+No microservice application sources are added here.
+
+`compose.catalog-analytics.yaml` is a dedicated deployment; it does not amend
+the historical LAB6/LAB8 Compose files. It expects an existing reachable Kafka
+network/broker, creates private Catalog PostgreSQL and Analytics SQLite volumes,
+and enables **Catalog observations only**. Optional Gateway configuration keeps
+Auth/Shipping entries and adds Catalog. Analytics has no public Gateway route.
+
+Kubernetes bases: `kubernetes/catalog/` and `kubernetes/analytics/`.
+The isolated namespace overlay is `kubernetes/final-catalog-analytics/`.
+It does not deploy partner services or create Kafka. Use Kafka in the same
+namespace with advertised DNS reachable by clients, or adapt the configuration.
+
+See [deployment, targeted validation and remaining blockers](docs/CATALOG_ANALYTICS_INTEGRATION.md).
+**Do not describe this as full collective integration:** Auth opaque OAuth2
+tokens are incompatible with Catalog's opt-in Keycloak JWT profile; current
+Auth/Shipping events also differ from Analytics validators. These paths remain
+disabled, pending coordinated contract changes. Historical validation counts
+are not new collective tests.

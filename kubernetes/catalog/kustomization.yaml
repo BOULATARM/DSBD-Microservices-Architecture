@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- postgres-init.yaml
+- postgres-pvc.yaml
+- postgres-service.yaml
+- postgres-deployment.yaml
+- configmap.yaml
+- deployment.yaml
+- service.yaml
+- hpa.yaml
