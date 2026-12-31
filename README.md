@@ -34,7 +34,7 @@ repository and Docker image.
 | Analytics | https://github.com/ayoub-hamroudi/MSOA-E-Commerce-Analytics | hamroudi/analytics-service:1.0.0 |
 | Order | https://github.com/Rachida-aitsiali/msoa-order-service | rachidaaitsiali/orders-service:2.0 |
 | Inventory | To be provided by its maintainer | Pending confirmation |
-| Payment | To be provided by its maintainer | Pending confirmation |
+| Payment | https://github.com/Jadevlpr/microservice-payment-service-jee | jadevlpr/payment-service:2.0-labs |
 
 Auth and Shipping release images are built locally.
 Docker Hub publication must be confirmed.
