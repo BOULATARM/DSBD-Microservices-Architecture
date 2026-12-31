@@ -2,16 +2,14 @@
 
 ## 1. Identification
 
-- Responsible developer: to be confirmed
+- Responsible developer: Jad Mouslim
 - Service: payments-service
-- Status: draft, Shipping consumer contract available
-- Independent repository: to be provided
-- Final Docker image: to be provided
-- Internal service port: to be confirmed
+- Status: implementation available, collective validation pending
+- Independent repository: https://github.com/Jadevlpr/microservice-payment-service-jee
+- Final Docker image: jadevlpr/payment-service:2.0-labs
+- Internal service port: 8080
 - Gateway prefix: /payments
 
-The Payment producer implementation has not been
-validated in this documentation phase.
 
 ## 2. Expected responsibilities
 
@@ -31,6 +29,14 @@ The owner must document:
 - Refund or compensation endpoints if implemented.
 - Request and response schemas.
 - Error codes and idempotence guarantees.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/payments` | List payments |
+| GET | `/api/payments/order/{orderId}` | Retrieve a payment |
+| POST | `/api/payments` | Create a payment |
+| POST | `/api/payments/order/{orderId}/refund` | Refund a payment |
+| GET | `/health` | Check service and database health |
 
 No unverified endpoint paths are assumed.
 
@@ -145,3 +151,24 @@ The Payment and Order owners must agree on:
 - [ ] Confirm payment compensation behavior.
 - [ ] Document database ownership.
 - [ ] Provide deployment manifests and test evidence.
+
+## Payment implementation status
+
+- Runtime: Java 17, Jakarta EE 10, WildFly.
+- Database: PostgreSQL, owned by Payment.
+- Messaging: RabbitMQ queue `shipping.payment_completed`.
+- Kafka topic: `payments-events`.
+- Compensation: refund endpoint with local idempotence.
+- Security: JWT validation with read, write and refund scopes.
+- Kubernetes: Deployment and ClusterIP Service provided.
+
+## Validation status
+
+Local tests cover payment, refund, persistence, JWT permissions,
+mTLS with a simulated Orders service, and CPU-based autoscaling.
+
+Collective validation remains pending, including:
+- OAuth2 introspection compatibility with Auth.
+- PaymentCompleted delivery to the real Shipping consumer.
+- Order compensation and distributed Saga.
+- PostgreSQL and messaging configuration in the shared environment.
