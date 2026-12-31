@@ -1,0 +1,173 @@
+name: dsbd-catalog-analytics
+services:
+  catalog-postgres:
+    image: postgres:17-bookworm
+    pull_policy: if_not_present
+    environment:
+      POSTGRES_DB: catalog_db
+      POSTGRES_USER: catalog_admin
+      POSTGRES_PASSWORD_FILE: /run/secrets/catalog_admin_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      PGDATA: /var/lib/postgresql/data/pgdata
+    secrets:
+    - catalog_admin_password
+    - catalog_app_password
+    volumes:
+    - catalog_postgres_data:/var/lib/postgresql/data
+    - ./docker/final/catalog-postgres:/docker-entrypoint-initdb.d:ro
+    networks:
+    - catalog_database
+    healthcheck:
+      test:
+      - CMD
+      - pg_isready
+      - -h
+      - 127.0.0.1
+      - -U
+      - catalog_app
+      - -d
+      - catalog_db
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    mem_limit: 256m
+    restart: unless-stopped
+  catalog:
+    image: hamroudi/catalog-service:2.0.0
+    pull_policy: if_not_present
+    environment:
+      SPRING_PROFILES_ACTIVE: ${CATALOG_PROFILES:-postgresql}
+      CATALOG_DATABASE_URL: jdbc:postgresql://catalog-postgres:5432/catalog_db?currentSchema=catalog
+      CATALOG_DATABASE_USER: catalog_app
+      CATALOG_DATABASE_PASSWORD_FILE: /run/secrets/catalog_app_password
+      MSOA_JWT_SECRET: ${MSOA_JWT_SECRET:?Supply the private standard Base64 HS256
+        key}
+      CATALOG_PORT: '8082'
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      CATALOG_EVENTS_TOPIC: ${CATALOG_EVENTS_TOPIC:-catalog-events}
+      CATALOG_KAFKA_MAX_BLOCK_MS: '10000'
+      CATALOG_KAFKA_REQUEST_TIMEOUT_MS: '5000'
+      CATALOG_KAFKA_DELIVERY_TIMEOUT_MS: '20000'
+      CATALOG_OAUTH_ISSUER: ${CATALOG_OAUTH_ISSUER:-}
+      CATALOG_OAUTH_JWKS_URI: ${CATALOG_OAUTH_JWKS_URI:-}
+      CATALOG_OAUTH_AUDIENCE: ${CATALOG_OAUTH_AUDIENCE:-catalog-suppliers}
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx192m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m
+        -XX:ActiveProcessorCount=1
+      SERVER_SHUTDOWN: graceful
+      SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 25s
+    secrets:
+    - catalog_app_password
+    networks:
+      application:
+        aliases:
+        - catalog-service
+      events: {}
+      catalog_database: {}
+    ports:
+    - 127.0.0.1:${CATALOG_HTTP_PORT:-18092}:8082
+    depends_on:
+      catalog-postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - curl --fail --silent --show-error http://127.0.0.1:8082/products > /dev/null
+      start_period: 40s
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    mem_limit: 512m
+    stop_grace_period: 35s
+    restart: unless-stopped
+  analytics:
+    image: hamroudi/analytics-service:1.0.0
+    pull_policy: if_not_present
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      ANALYTICS_PORT: '8087'
+      ANALYTICS_DATABASE_URL: jdbc:sqlite:/app/data/analytics.db
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      ANALYTICS_TOPIC: ${CATALOG_EVENTS_TOPIC:-catalog-events}
+      ANALYTICS_GROUP_ID: ${ANALYTICS_GROUP_ID:-catalog-analytics-final-v1}
+      ANALYTICS_ENABLED_DOMAINS: catalog
+      ANALYTICS_CONSUMER_ENABLED: 'true'
+    volumes:
+    - analytics_data:/app/data
+    networks:
+    - application
+    - events
+    ports:
+    - 127.0.0.1:${ANALYTICS_HTTP_PORT:-18097}:8087
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - curl --fail --silent --show-error http://127.0.0.1:8087/analytics/status |
+        grep -Eq '"consumerRunning"[[:space:]]*:[[:space:]]*true'
+      start_period: 45s
+      interval: 10s
+      timeout: 4s
+      retries: 12
+    mem_limit: 512m
+    restart: unless-stopped
+  gateway-catalog-analytics:
+    profiles:
+    - gateway-integration
+    image: ${GATEWAY_IMAGE:-dsbd-gateway:lab9-v2}
+    pull_policy: if_not_present
+    environment:
+      GATEWAY_STATIC_SERVICES: '{"auth-service":"http://auth-service:8081","shipping-service":"http://shipping-service:9192","catalog-service":"http://catalog-service:8082"}'
+      GATEWAY_ALLOW_DYNAMIC_REGISTRATION: 'false'
+    networks:
+    - application
+    ports:
+    - 127.0.0.1:${CATALOG_GATEWAY_HTTP_PORT:-18191}:8080
+    depends_on:
+      catalog:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health',
+        timeout=3)
+      interval: 10s
+      timeout: 4s
+      retries: 12
+    mem_limit: 128m
+  catalog-ownership-migrate:
+    profiles:
+    - catalog-ownership-migration
+    image: postgres:17-bookworm
+    entrypoint:
+    - /bin/sh
+    - -ec
+    command:
+    - export PGPASSWORD="$(cat /run/secrets/catalog_app_password)"; exec psql -X -w
+      -h catalog-postgres -U catalog_app -d catalog_db -v ON_ERROR_STOP=1 -f /migrations/ownership.sql
+    secrets:
+    - catalog_app_password
+    volumes:
+    - ./docker/final/catalog-postgres/30-supplier-ownership.sql:/migrations/ownership.sql:ro
+    networks:
+    - catalog_database
+    depends_on:
+      catalog-postgres:
+        condition: service_healthy
+    restart: 'no'
+networks:
+  application: {}
+  catalog_database:
+    internal: true
+  events:
+    external: true
+    name: ${MICROSERVICES_NETWORK:-dsbd-final}
+volumes:
+  catalog_postgres_data: {}
+  analytics_data: {}
+secrets:
+  catalog_admin_password:
+    file: ${CATALOG_POSTGRES_ADMIN_PASSWORD_FILE:?Private PG admin password file required}
+  catalog_app_password:
+    file: ${CATALOG_POSTGRES_APP_PASSWORD_FILE:?Private PG app password file required}

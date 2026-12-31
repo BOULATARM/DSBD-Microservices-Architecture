@@ -1,0 +1,22 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: catalog-hpa
+  labels:
+    app: catalog
+    app.kubernetes.io/part-of: dsbd-catalog-analytics
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: catalog-deployment
+  minReplicas: 1
+  maxReplicas: 6
+  metrics:
+  - type: ContainerResource
+    containerResource:
+      name: cpu
+      container: catalog
+      target:
+        type: Utilization
+        averageUtilization: 70
