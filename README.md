@@ -120,3 +120,26 @@ Historical project documentation:
 - docs/LAB9_MTLS_VALIDATION.md
 - docs/LAB9_OAUTH2_VALIDATION.md
 - docs/LAB9_HPA_VALIDATION.md
+
+## Collective Integration Contracts
+
+The [Contract Registry](docs/contracts/README.md)
+defines the shared integration interfaces and
+service-owner responsibilities.
+
+| Service | Contract | Validation status |
+|---|---|---|
+| Auth | [Auth Contract](docs/contracts/AUTH_CONTRACT.md) | Source-audited |
+| Shipping | [Shipping Contract](docs/contracts/SHIPPING_CONTRACT.md) | Source-audited |
+| Catalog | [Catalog Contract](docs/contracts/CATALOG_CONTRACT.md) | Owner confirmation required |
+| Order | [Order Contract](docs/contracts/ORDER_CONTRACT.md) | Owner confirmation required |
+| Inventory | [Inventory Contract](docs/contracts/INVENTORY_CONTRACT.md) | Draft |
+| Payment | [Payment Contract](docs/contracts/PAYMENT_CONTRACT.md) | Draft |
+
+Shared architectural conventions are documented in the
+[Integration Contract](docs/contracts/INTEGRATION_CONTRACT.md).
+
+Historical semester documentation remains preserved.
+
+Full collective integration requires confirmation
+and validation by the participating service owners.
