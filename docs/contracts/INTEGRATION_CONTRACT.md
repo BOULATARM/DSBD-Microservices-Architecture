@@ -318,11 +318,11 @@ and uses ShipmentUpdated rather than ShipmentStatusChanged. These source-audited
 contracts are preserved, not silently rewritten. Their Analytics domains remain off.
 Orders' current producer requires owner confirmation.
 
-Collective opaque supplier tokens/products:write/introspection are incompatible
-with Catalog LAB9 Keycloak RS256 JWT/two scopes. No bridge is configured or
-introspection support claimed. The final baseline uses existing HS256 ADMIN
-authorization; supplier profile is off. A coordinated contract/new image is
-required to complete that path. JWT keys must align as Base64(UTF8(Auth raw key)).
+CAT01 Catalog2.1.0 implements Auth opaque token introspection over verified HTTPS,
+products:write and ownership using authenticated client_id. Legacy user JWT remains
+HS256, with Catalog Base64(UTF8(Auth raw key)). Test-environment compatibility is
+verified separately from production secret/certificate provisioning. No scopes
+are converted into ADMIN. See Catalog contract and CAT01 delivery evidence.
 
 Historical LAB6/LAB8 Compose and all partner deployment assets remain unchanged,
 except the explicit Catalog entry added to the Gateway's static service map.
@@ -330,3 +330,16 @@ The dedicated Compose file does not rebuild microservice images. Kubernetes
 bases may be placed in the same new collective namespace as its broker/Gateway;
 the isolated overlay does not silently connect a differently advertised broker.
 No historical namespace is modified by validation.
+
+
+## CAT01 namespace routing
+
+Catalog2.1.0 uses PostgreSQL exclusively. Deploy Catalog alone with
+kubernetes/catalog-final and, after checking for a name conflict, apply
+kubernetes/catalog-gateway-link in default. Its ExternalName catalog-service
+points to Catalog's namespace while preserving the Gateway's fixed hostname
+allowlist and unmodified code/config. Catalog has a local ExternalName kafka
+pointing to kafka.default.svc.cluster.local, covering metadata-advertised kafka.
+The Auth HTTPS FQDN must be covered by its certificate SAN, with trusted CA and
+Resource Server credentials projected into the Catalog namespace. No Secrets
+are shared implicitly across namespaces. No Analytics manifests are changed.

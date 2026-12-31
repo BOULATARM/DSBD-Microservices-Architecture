@@ -34,10 +34,10 @@ services:
     mem_limit: 256m
     restart: unless-stopped
   catalog:
-    image: hamroudi/catalog-service:2.0.0
+    image: hamroudi/catalog-service:2.1.0@sha256:4b0bcff38596cb26832d7d7049c66ba1edf93c5e435c7389d0192186c3d6b1c0
     pull_policy: if_not_present
     environment:
-      SPRING_PROFILES_ACTIVE: ${CATALOG_PROFILES:-postgresql}
+      SPRING_PROFILES_ACTIVE: ${CATALOG_PROFILES:-postgresql,supplier-oauth}
       CATALOG_DATABASE_URL: jdbc:postgresql://catalog-postgres:5432/catalog_db?currentSchema=catalog
       CATALOG_DATABASE_USER: catalog_app
       CATALOG_DATABASE_PASSWORD_FILE: /run/secrets/catalog_app_password
@@ -49,15 +49,21 @@ services:
       CATALOG_KAFKA_MAX_BLOCK_MS: '10000'
       CATALOG_KAFKA_REQUEST_TIMEOUT_MS: '5000'
       CATALOG_KAFKA_DELIVERY_TIMEOUT_MS: '20000'
-      CATALOG_OAUTH_ISSUER: ${CATALOG_OAUTH_ISSUER:-}
-      CATALOG_OAUTH_JWKS_URI: ${CATALOG_OAUTH_JWKS_URI:-}
-      CATALOG_OAUTH_AUDIENCE: ${CATALOG_OAUTH_AUDIENCE:-catalog-suppliers}
       JAVA_TOOL_OPTIONS: -Xms64m -Xmx192m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m
         -XX:ActiveProcessorCount=1
       SERVER_SHUTDOWN: graceful
       SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 25s
+      CATALOG_OAUTH_INTROSPECTION_URI: ${CATALOG_OAUTH_INTROSPECTION_URI:?Verified
+        Auth HTTPS endpoint required}
+      CATALOG_OAUTH_CLIENT_ID: catalog-resource-server
+      CATALOG_OAUTH_CLIENT_SECRET_FILE: /run/secrets/catalog_oauth_client_secret
+      CATALOG_OAUTH_CA_FILE: /run/secrets/catalog_oauth_ca
+      CATALOG_OAUTH_ALLOWED_CLIENTS: ${CATALOG_OAUTH_ALLOWED_CLIENTS:-supplier-client}
+      CATALOG_OAUTH_TIMEOUT_MS: ${CATALOG_OAUTH_TIMEOUT_MS:-3000}
     secrets:
     - catalog_app_password
+    - catalog_oauth_client_secret
+    - catalog_oauth_ca
     networks:
       application:
         aliases:
@@ -171,3 +177,7 @@ secrets:
     file: ${CATALOG_POSTGRES_ADMIN_PASSWORD_FILE:?Private PG admin password file required}
   catalog_app_password:
     file: ${CATALOG_POSTGRES_APP_PASSWORD_FILE:?Private PG app password file required}
+  catalog_oauth_client_secret:
+    file: ${CATALOG_OAUTH_CLIENT_SECRET_FILE:?Private RS credential file required}
+  catalog_oauth_ca:
+    file: ${CATALOG_OAUTH_CA_FILE:?Trusted public CA file required}

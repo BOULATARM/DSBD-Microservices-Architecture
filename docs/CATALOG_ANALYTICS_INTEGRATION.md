@@ -1,3 +1,5 @@
+> Historical initial integration evidence (Catalog2.0.0). Catalog security/deployment findings are superseded by [CAT01](CATALOG_CAT01_VALIDATION.md); Analytics findings remain unchanged.
+
 # Intégration Catalog et Analytics — bilan et déploiement
 
 ## Verdict et périmètre

@@ -4,8 +4,9 @@
 
 - Owner: HAMROUDI Ayoub.
 - Repository: https://github.com/ayoub-hamroudi/MSOA-E-Commerce-Catalog
-- Image: `hamroudi/catalog-service:2.0.0`.
-- Verified public manifest: `sha256:2da2e66b0f39530d6b8dc7baa60d9bada99fc6ec207ef4d751c1165c6a02d33a`.
+- Image: `hamroudi/catalog-service:2.1.0`.
+- Verified2.1.0 public manifest: `sha256:4b0bcff38596cb26832d7d7049c66ba1edf93c5e435c7389d0192186c3d6b1c0`.
+- Historical 2.0.0 public manifest: `sha256:2da2e66b0f39530d6b8dc7baa60d9bada99fc6ec207ef4d751c1165c6a02d33a`.
 - Baseline: LAB9 application source, collective commit `ec42a8e`; independent repository is authoritative.
 - Internal REST: `http://catalog-service:8082`; Gateway prefix `/catalog` is stripped.
 - Status: owner/source-audited; focused Catalog-only runtime evidence in the integration report, not a full-system certification.
@@ -27,8 +28,8 @@ No cross-service database access is permitted.
 | POST | /products | Valid HS256 ADMIN JWT | 201, object |
 | PUT | /products/{id} | Valid HS256 ADMIN JWT | 200, object |
 | DELETE | /products/{id} | Valid HS256 ADMIN JWT | 204, no body |
-| POST | /supplier/products | Opt-in OAuth profile + create scope | 201 |
-| PUT | /supplier/products/{id} | Opt-in OAuth + update-own scope + ownership | 200 |
+| POST | /supplier/products | Opaque Auth token + products:write | 201 |
+| PUT | /supplier/products/{id} | Opaque Auth token + products:write + ownership | 200 |
 
 Supplier routes require `supplier-oauth`; no supplier DELETE is provided.
 GET supports optional `search` (literal substring of name/description),
@@ -71,29 +72,30 @@ GET is public without a token; supplying an invalid bearer can still cause401.
 Security is stateless. CORS remains only localhost5173/5174, methods
 GET/POST/PUT/DELETE/OPTIONS, headersAuthorization/Content-Type/Accept.
 
-## 5. Supplier OAuth2: confirmed divergence, not an implemented bridge
+## 5. Supplier OAuth2: Auth opaque tokens since2.1.0
 
-| Item | Current collective Auth | Released Catalog LAB9 |
-|---|---|---|
-| Token | Opaque,300s | Keycloak RS256 JWT, configured issuer/JWKS |
-| Verification | HTTPS introspection, confidential Resource Server | Signature + issuer + audience + exp/sub |
-| Scope | products:write | catalog:products:create; catalog:products:update-own |
-| Identity | introspection client_id | trusted, administratively mapped supplier_id |
-| Provider | Auth | Keycloak |
+The supplier-oauth profile now validates Auth client_credentials opaque tokens by
+POST HTTPS introspection, HTTP Basic catalog-resource-server credentials and a
+single form token parameter. TLS trust/hostname verification is mandatory; no
+redirect, positive cache, JWT fallback or implicit ADMIN authority is provided.
+Require active=true, future exp, Bearer type and approved client_id; both supplier
+routes require products:write. The authenticated client_id is stored unchanged
+in supplier_product_ownership.supplier_id. It is a technical client identity,
+not a user claim. Default supplier-client is the single currently provisioned
+supplier; multiple distinct suppliers require Auth owner provisioning.
 
-Catalog2.0.0 does **not** implement Auth introspection. An environment variable
-cannot turn opaque tokens into supported JWTs. Collective supplier tokens must
-not be routed into ADMIN operations or translated into ADMIN roles. Shared
-supplier integration is blocked pending coordinated implementation/new release
-or a collectively approved provider/contract change; this PR changes neither.
+Keep ownership check, row lock, transaction and ON DELETE CASCADE. Historical
+unowned products cannot be claimed; old owner strings are never reassigned
+automatically. No supplier DELETE. Invalid/inactive tokens401; insufficient
+authority/ownership403; verification unavailable503 without business writes.
+POST/PUT/DELETE legacy products routes still require an HS256 ADMIN JWT.
 
-The existing optional profile uses Client Credentials, audiencecatalog-suppliers,
-two dedicated scopes and a supplier_id supplied by the trusted issuer, not the
-request body. It never grants ROLE_ADMIN to RS256 supplier tokens. Ownership is
-stored separately and checked/locked inside the JDBC transaction. Historical
-unowned products cannot be claimed by suppliers. DELETE remains ADMIN-only.
-It is disabled in the baseline final deployment. External Keycloak is a separate
-LAB9-compatible option only, never silently substituted for collective Auth.
+Required CATALOG_OAUTH_INTROSPECTION_URI, CATALOG_OAUTH_CLIENT_ID,
+CATALOG_OAUTH_CLIENT_SECRET_FILE (or injected secret), CATALOG_OAUTH_CA_FILE;
+CATALOG_OAUTH_ALLOWED_CLIENTS default supplier-client; TIMEOUT_MS default3000.
+Keycloak/RS256/two-scope LAB9 evidence remains historical, superseded for the
+active supplier path. Real test Auth compatibility does not establish matching
+production secrets or certificate provisioning in another cluster.
 
 ## 6. Kafka producer contract
 
@@ -131,22 +133,23 @@ Existing volumes are not reseeded. The additive ownership migration can be
 run explicitly using the Compose profile/KubernetesJob before enabling suppliers.
 The deployment asset sets rolecatalog_app so ownership tables do not accidentally
 belong to the bootstrap administrator. Back up and review existing data first.
-SQLite remains a historical compatibility mode; the final deployment explicitly
-selects `postgresql` and never shares data volumes with Analytics.
+PostgreSQL is the only active Catalog database since2.1.0. The driver, runtime
+CLI/library, entrypoint initialization and test fixtures no longer use SQLite.
+Historical data/archives are retained; Analytics storage is unchanged.
 
 ## 8. Configuration, secrets and dependencies
 
 Required: SPRING_PROFILES_ACTIVE=postgresql, CATALOG_DATABASE_URL/USER,
 CATALOG_DATABASE_PASSWORD_FILE, MSOA_JWT_SECRET, KAFKA_BOOTSTRAP_SERVERS,
 CATALOG_EVENTS_TOPIC. Admin/app password files are separate, bootstrap admin
-is mounted only in PostgreSQL. Optional provider: CATALOG_OAUTH_ISSUER,
-CATALOG_OAUTH_JWKS_URI, CATALOG_OAUTH_AUDIENCE and explicit supplier-oauth profile.
+is mounted only in PostgreSQL. Supplier profile requires the Auth introspection/TLS/credentials configuration
+above; no Keycloak issuer/JWKS setting remains active.
 No actual credentials, certificates or database dumps are supplied.
-PostgreSQL, Kafka, and optionally Keycloak are external services.
+PostgreSQL, Kafka and Auth are external services.
 
 ## 9. Deployment and health
 
-Compose uses public2.0.0, private PG volume and loopback host8082 mapping.
+Compose targets public2.1.0, private PG volume and loopback host18092 default mapping.
 Kubernetes: Deployment/ClusterIPService, PG/PVC and HPA min1/max6,
 ContainerResourceCPU70% of catalog request200m, memory384/512MiB.
 Startup/livenessTCP; readinessGET/products. No image rebuild is required.
@@ -157,9 +160,10 @@ to activate mTLS on every interservice hop. Never disable TLS verification.
 
 ## 10. Validation and limits
 
-Historical78distinct tests and LAB9 JWT/mTLS/OAuth/HPA results are reused, not
-rerun here. The new targeted recipe and its boundaries are in
-[the integration report](../CATALOG_ANALYTICS_INTEGRATION.md).
+Initial2.0.0 integration reused historical78test/LAB9 evidence. CAT01 now runs
+85adapted Maven tests (0failures/errors/skips),32Docker and15Kubernetes checks.
+Current evidence, production boundaries and HPA metrics limits are in
+[the CAT01 report](../CATALOG_CAT01_VALIDATION.md).
 Known limits:11historical HPA client errors, standalone/lab PKI/Keycloak scope,
-Auth opaque OAuth incompatibility, untested collective login/frontend,
+production Auth secret/certificate alignment still requires operator verification; untested frontend,
 single-instance PostgreSQL in this configuration, best-effort Kafka.

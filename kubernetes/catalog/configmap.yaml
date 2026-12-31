@@ -17,6 +17,12 @@ data:
     -XX:ActiveProcessorCount=1
   SERVER_SHUTDOWN: graceful
   SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 25s
-  SPRING_PROFILES_ACTIVE: postgresql
-  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  SPRING_PROFILES_ACTIVE: postgresql,supplier-oauth
+  KAFKA_BOOTSTRAP_SERVERS: kafka.default.svc.cluster.local:9092
   CATALOG_EVENTS_TOPIC: catalog-events
+  CATALOG_OAUTH_INTROSPECTION_URI: https://auth-oauth-service.default.svc.cluster.local:9443/oauth/introspect/
+  CATALOG_OAUTH_CLIENT_ID: catalog-resource-server
+  CATALOG_OAUTH_CLIENT_SECRET_FILE: /run/oauth/client-secret
+  CATALOG_OAUTH_CA_FILE: /run/oauth-ca/ca.crt
+  CATALOG_OAUTH_ALLOWED_CLIENTS: supplier-client
+  CATALOG_OAUTH_TIMEOUT_MS: '3000'
