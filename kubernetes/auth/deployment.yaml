@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
         - name: auth
-          image: dsbd-auth:lab9-oauth2-v8
+          image: mouadboulatar/dsbd-auth:1.0.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: django-local

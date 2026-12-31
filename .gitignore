@@ -16,3 +16,18 @@ runtime-data/
 *.sqlite3-journal
 *.sqlite3-wal
 *.sqlite3-shm
+
+# Local security material
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.dump
+*.sql.gz
+*.sqlite
+*.db
+secrets/
+certs/
+backups/
