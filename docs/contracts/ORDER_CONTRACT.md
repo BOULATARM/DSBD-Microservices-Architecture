@@ -4,9 +4,9 @@
 
 - Responsible developer: Rachida
 - Service: orders-service
-- Status: owner confirmation required
-- Independent repository: to be provided
-- Final Docker image: to be confirmed
+- Status: confirmed by owner (standalone mode validated, see section 9)
+- Independent repository: https://github.com/Rachida-aitsiali/msoa-order-service
+- Final Docker image: rachidaaitsiali/orders-service:2.0
 - Historical internal address: http://orders-service:8084
 - Gateway prefix: /orders
 
@@ -116,3 +116,45 @@ The owner must confirm:
 - [ ] Provide integration test evidence.
 
 No final Order validation is claimed by this document.
+
+## 9. Owner confirmation (Order service)
+
+Confirmed by the Order owner on 2026-12-31. Manifests: `kubernetes/order/`.
+
+### 9.1 REST interface (port 8084)
+
+| Method | Path | Authorization |
+|---|---|---|
+| GET | /health | public |
+| GET | /api/orders | JWT; a customer sees only their own orders, ADMIN sees all |
+| POST | /api/orders | JWT; the user id is taken from the token (claim sub) |
+| GET | /api/orders/{id} | JWT; owner or ADMIN |
+| POST | /api/orders/{id}/cancel | JWT; owner or ADMIN |
+| PATCH | /api/orders/{id}/status | JWT with role ADMIN only |
+
+Order statuses: PENDING_PAYMENT, PAID, SHIPPED, DELIVERED, CANCELLED.
+Allowed transitions: PENDING_PAYMENT to PAID or CANCELLED; PAID to SHIPPED or CANCELLED; SHIPPED to DELIVERED.
+Cancellation is refused once the order is SHIPPED or DELIVERED.
+
+Error codes: 400 invalid data or invalid transition, 401 missing, invalid or expired JWT, 403 not the owner or not ADMIN, 404 order not found, 409 stock conflict, 503 dependent service unavailable, 500 save error.
+Idempotence: not implemented; POST /api/orders creates a new order on each call.
+
+### 9.2 JWT authorization
+
+HS256 token issued by Auth (claims sub, role, exp). Order checks the signature with the shared Auth signing key, read from the Kubernetes Secret `auth-secret` (key DJANGO_SECRET_KEY). No issuer check.
+
+### 9.3 Configuration variable names (no values)
+
+DATABASE_URL (built from Secret `postgres-secret`, key POSTGRES_PASSWORD), JWT_SECRET, JWT_ALGORITHM, JWT_USER_CLAIM, JWT_ROLE_CLAIM, JWT_ADMIN_ROLE, STANDALONE, USE_GRPC, CATALOG_URL, INVENTORY_URL, SHIPPING_URL, SHIPPING_MTLS_URL, SHIPPING_CLIENT_CERT, SHIPPING_CLIENT_KEY, SHIPPING_CA_CERT, ORDER_SERVICE_JWT_SECRET (Secret `order-service-jwt`, optional), client certificate Secret `order-mtls-client` (optional).
+
+### 9.4 Database initialization
+
+Order owns the PostgreSQL database `orders_db`. Create it once in the shared PostgreSQL pod (`CREATE DATABASE orders_db;`). The tables are created automatically by the service at startup.
+
+### 9.5 Validation evidence and known limitations
+
+- Validated: JWT authorization and order lifecycle in standalone mode (10/10 smoke tests with Docker Compose); HPA scale-up to 4 Pods and scale-down on Docker Desktop Kubernetes; mTLS client against a local mock Shipping (valid certificate accepted, missing or untrusted certificate refused).
+- Not validated: deployment of these manifests in the full team cluster; calls to Catalog and Inventory (STANDALONE=0); a real Auth-issued token; the real Shipping mTLS endpoint (needs the team CA and an order client certificate).
+- The mTLS client module (`shipping_client.py`) is not yet used by the order routes; the cancel route still calls Shipping over plain HTTP when STANDALONE=0.
+- Distributed Saga and Kafka events are not implemented in Order.
+- Gateway routing for `/orders` has not been tested.

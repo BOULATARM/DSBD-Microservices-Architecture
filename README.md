@@ -31,7 +31,7 @@ repository and Docker image.
 | Auth | https://github.com/BOULATARM/Auth-Service | mouadboulatar/dsbd-auth:1.0.0 |
 | Shipping | https://github.com/BOULATARM/Shipping-Service | mouadboulatar/dsbd-shipping:1.0.0 |
 | Catalog | To be provided by its maintainer | Pending confirmation |
-| Order | To be provided by its maintainer | Pending confirmation |
+| Order | https://github.com/Rachida-aitsiali/msoa-order-service | rachidaaitsiali/orders-service:2.0 |
 | Inventory | To be provided by its maintainer | Pending confirmation |
 | Payment | To be provided by its maintainer | Pending confirmation |
 
@@ -132,7 +132,7 @@ service-owner responsibilities.
 | Auth | [Auth Contract](docs/contracts/AUTH_CONTRACT.md) | Source-audited |
 | Shipping | [Shipping Contract](docs/contracts/SHIPPING_CONTRACT.md) | Source-audited |
 | Catalog | [Catalog Contract](docs/contracts/CATALOG_CONTRACT.md) | Owner confirmation required |
-| Order | [Order Contract](docs/contracts/ORDER_CONTRACT.md) | Owner confirmation required |
+| Order | [Order Contract](docs/contracts/ORDER_CONTRACT.md) | Owner confirmed (standalone mode validated) |
 | Inventory | [Inventory Contract](docs/contracts/INVENTORY_CONTRACT.md) | Draft |
 | Payment | [Payment Contract](docs/contracts/PAYMENT_CONTRACT.md) | Draft |
 
