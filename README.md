@@ -32,7 +32,7 @@ repository and Docker image.
 | Shipping | https://github.com/BOULATARM/Shipping-Service | mouadboulatar/dsbd-shipping:1.0.0 |
 | Catalog | https://github.com/ayoub-hamroudi/MSOA-E-Commerce-Catalog | hamroudi/catalog-service:2.0.0 |
 | Analytics | https://github.com/ayoub-hamroudi/MSOA-E-Commerce-Analytics | hamroudi/analytics-service:1.0.0 |
-| Order | To be provided by its maintainer | Pending confirmation |
+| Order | https://github.com/Rachida-aitsiali/msoa-order-service | rachidaaitsiali/orders-service:2.0 |
 | Inventory | To be provided by its maintainer | Pending confirmation |
 | Payment | To be provided by its maintainer | Pending confirmation |
 
@@ -134,7 +134,7 @@ service-owner responsibilities.
 | Shipping | [Shipping Contract](docs/contracts/SHIPPING_CONTRACT.md) | Source-audited |
 | Catalog | [Catalog Contract](docs/contracts/CATALOG_CONTRACT.md) | Source-audited; Catalog-only integration |
 | Analytics | [Analytics Contract](docs/contracts/ANALYTICS_CONTRACT.md) | Source-audited; Catalog projection path |
-| Order | [Order Contract](docs/contracts/ORDER_CONTRACT.md) | Owner confirmation required |
+| Order | [Order Contract](docs/contracts/ORDER_CONTRACT.md) | Owner confirmed (standalone mode validated) |
 | Inventory | [Inventory Contract](docs/contracts/INVENTORY_CONTRACT.md) | Draft |
 | Payment | [Payment Contract](docs/contracts/PAYMENT_CONTRACT.md) | Draft |
 

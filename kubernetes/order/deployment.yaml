@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-deployment
+  labels:
+    app: order
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: order
+  template:
+    metadata:
+      labels:
+        app: order
+    spec:
+      containers:
+        - name: order
+          image: rachidaaitsiali/orders-service:2.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8084
+          env:
+            - name: ORDER_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_URL
+              value: "postgresql://postgres:$(ORDER_DB_PASSWORD)@postgres-service:5432/orders_db"
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: DJANGO_SECRET_KEY
+            - name: JWT_ALGORITHM
+              value: "HS256"
+            - name: JWT_USER_CLAIM
+              value: "sub"
+            - name: JWT_ROLE_CLAIM
+              value: "role"
+            - name: JWT_ADMIN_ROLE
+              value: "ADMIN"
+            - name: STANDALONE
+              value: "1"
+            - name: USE_GRPC
+              value: "0"
+            - name: SHIPPING_MTLS_URL
+              value: "https://shipping-mtls-service:9443"
+            - name: SHIPPING_CLIENT_CERT
+              value: "/etc/order-mtls/tls.crt"
+            - name: SHIPPING_CLIENT_KEY
+              value: "/etc/order-mtls/tls.key"
+            - name: SHIPPING_CA_CERT
+              value: "/etc/order-mtls/ca.crt"
+            - name: ORDER_SERVICE_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: order-service-jwt
+                  key: ORDER_SERVICE_JWT_SECRET
+                  optional: true
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8084
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+          volumeMounts:
+            - name: order-mtls
+              mountPath: /etc/order-mtls
+              readOnly: true
+      volumes:
+        - name: order-mtls
+          secret:
+            secretName: order-mtls-client
+            optional: true
