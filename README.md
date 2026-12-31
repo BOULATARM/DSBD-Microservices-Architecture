@@ -30,7 +30,7 @@ repository and Docker image.
 |---|---|---|
 | Auth | https://github.com/BOULATARM/Auth-Service | mouadboulatar/dsbd-auth:1.0.0 |
 | Shipping | https://github.com/BOULATARM/Shipping-Service | mouadboulatar/dsbd-shipping:1.0.0 |
-| Catalog | https://github.com/ayoub-hamroudi/MSOA-E-Commerce-Catalog | hamroudi/catalog-service:2.0.0 |
+| Catalog | https://github.com/ayoub-hamroudi/MSOA-E-Commerce-Catalog | hamroudi/catalog-service:2.1.0 |
 | Analytics | https://github.com/ayoub-hamroudi/MSOA-E-Commerce-Analytics | hamroudi/analytics-service:1.0.0 |
 | Order | https://github.com/Rachida-aitsiali/msoa-order-service | rachidaaitsiali/orders-service:2.0 |
 | Inventory | To be provided by its maintainer | Pending confirmation |
@@ -162,12 +162,26 @@ Auth/Shipping entries and adds Catalog. Analytics has no public Gateway route.
 
 Kubernetes bases: `kubernetes/catalog/` and `kubernetes/analytics/`.
 The isolated namespace overlay is `kubernetes/final-catalog-analytics/`.
-It does not deploy partner services or create Kafka. Use Kafka in the same
-namespace with advertised DNS reachable by clients, or adapt the configuration.
+It does not deploy partner services or create Kafka. Since CAT01, Catalog uses
+Kafka in default with an explicit local DNS alias for its advertised hostname.
+Apply kubernetes/catalog-gateway-link separately to keep the Gateway allowed
+short hostname while reaching Catalog across namespaces.
 
 See [deployment, targeted validation and remaining blockers](docs/CATALOG_ANALYTICS_INTEGRATION.md).
-**Do not describe this as full collective integration:** Auth opaque OAuth2
-tokens are incompatible with Catalog's opt-in Keycloak JWT profile; current
-Auth/Shipping events also differ from Analytics validators. These paths remain
-disabled, pending coordinated contract changes. Historical validation counts
-are not new collective tests.
+**Do not describe this as full collective integration:** Catalog2.1.0 supports
+Auth opaque OAuth2 through verified HTTPS introspection. Production secrets and
+CA provisioning still require operator checks. Auth/Shipping event discrepancies
+with Analytics remain outside CAT01 and their consumers stay disabled.
+Historical validation counts are not new collective tests.
+
+
+## CAT01 — Catalog PostgreSQL / Auth finalization
+
+Catalog2.1.0 removes SQLite from its active implementation/image, uses real Auth
+opaque supplier introspection and preserves HS256 ADMIN CRUD and Kafka v1.
+Use `kubernetes/catalog-final` to deploy Catalog alone, with its namespace,
+private PostgreSQL/PVC, HPA and Kafka DNS alias. Provision the namespace-local
+OAuth CA and credentials first; never deploy Analytics as part of this update.
+See [Catalog CAT01 delivery](docs/CATALOG_CAT01_VALIDATION.md) for actual tests,
+digests, commands and limits. The combined baseline Compose requires Auth TLS
+credentials now; partner services and their source/configurations are preserved.

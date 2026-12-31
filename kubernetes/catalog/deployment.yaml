@@ -31,7 +31,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: catalog
-        image: hamroudi/catalog-service:2.0.0
+        image: hamroudi/catalog-service:2.1.0@sha256:4b0bcff38596cb26832d7d7049c66ba1edf93c5e435c7389d0192186c3d6b1c0
         imagePullPolicy: IfNotPresent
         envFrom:
         - configMapRef:
@@ -61,6 +61,12 @@ spec:
         - name: db-credentials
           mountPath: /run/secrets
           readOnly: true
+        - name: oauth-credentials
+          mountPath: /run/oauth
+          readOnly: true
+        - name: oauth-ca
+          mountPath: /run/oauth-ca
+          readOnly: true
         startupProbe:
           tcpSocket:
             port: http
@@ -86,3 +92,10 @@ spec:
           items:
           - key: catalog_app_password
             path: catalog_app_password
+      - name: oauth-credentials
+        secret:
+          secretName: catalog-oauth-secret
+          defaultMode: 292
+      - name: oauth-ca
+        configMap:
+          name: catalog-oauth-ca
