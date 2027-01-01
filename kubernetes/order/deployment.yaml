@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: order
-          image: rachidaaitsiali/orders-service:2.0
+          image: rachidaaitsiali/orders-service:2.1
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -57,7 +57,7 @@ spec:
             - name: ORDER_SERVICE_JWT_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: order-service-jwt
+                  name: order-shipping-jwt-secret
                   key: ORDER_SERVICE_JWT_SECRET
                   optional: true
           readinessProbe:
@@ -79,6 +79,11 @@ spec:
               readOnly: true
       volumes:
         - name: order-mtls
-          secret:
-            secretName: order-mtls-client
-            optional: true
+          projected:
+            sources:
+              - secret:
+                  name: order-mtls-client
+                  optional: true
+              - secret:
+                  name: lab9-mtls-ca
+                  optional: true

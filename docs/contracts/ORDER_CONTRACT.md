@@ -6,7 +6,7 @@
 - Service: orders-service
 - Status: confirmed by owner (standalone mode validated, see section 9)
 - Independent repository: https://github.com/Rachida-aitsiali/msoa-order-service
-- Final Docker image: rachidaaitsiali/orders-service:2.0
+- Final Docker image: rachidaaitsiali/orders-service:2.1
 - Historical internal address: http://orders-service:8084
 - Gateway prefix: /orders
 
@@ -145,16 +145,16 @@ HS256 token issued by Auth (claims sub, role, exp). Order checks the signature w
 
 ### 9.3 Configuration variable names (no values)
 
-DATABASE_URL (built from Secret `postgres-secret`, key POSTGRES_PASSWORD), JWT_SECRET, JWT_ALGORITHM, JWT_USER_CLAIM, JWT_ROLE_CLAIM, JWT_ADMIN_ROLE, STANDALONE, USE_GRPC, CATALOG_URL, INVENTORY_URL, SHIPPING_URL, SHIPPING_MTLS_URL, SHIPPING_CLIENT_CERT, SHIPPING_CLIENT_KEY, SHIPPING_CA_CERT, ORDER_SERVICE_JWT_SECRET (Secret `order-service-jwt`, optional), client certificate Secret `order-mtls-client` (optional).
+DATABASE_URL (built from Secret `postgres-secret`, key POSTGRES_PASSWORD), JWT_SECRET, JWT_ALGORITHM, JWT_USER_CLAIM, JWT_ROLE_CLAIM, JWT_ADMIN_ROLE, STANDALONE, USE_GRPC, CATALOG_URL, INVENTORY_URL, SHIPPING_URL, SHIPPING_MTLS_URL, SHIPPING_CLIENT_CERT, SHIPPING_CLIENT_KEY, SHIPPING_CA_CERT, ORDER_SERVICE_JWT_SECRET (Secret `order-shipping-jwt-secret`, optional), client certificate Secret `order-mtls-client` (keys tls.crt and tls.key) and CA Secret `lab9-mtls-ca` (key ca.crt) (optional).
 
 ### 9.4 Database initialization
 
-Order owns the PostgreSQL database `orders_db`. Create it once in the shared PostgreSQL pod (`CREATE DATABASE orders_db;`). The tables are created automatically by the service at startup.
+Order owns the PostgreSQL database `orders_db`. Create it with the Job `kubernetes/order/orders-db-init-job.yaml` (idempotent: it creates the database only if it is missing). The tables are created automatically by the service at startup.
 
 ### 9.5 Validation evidence and known limitations
 
 - Validated: JWT authorization and order lifecycle in standalone mode (10/10 smoke tests with Docker Compose); HPA scale-up to 4 Pods and scale-down on Docker Desktop Kubernetes; mTLS client against a local mock Shipping (valid certificate accepted, missing or untrusted certificate refused).
 - Not validated: deployment of these manifests in the full team cluster; calls to Catalog and Inventory (STANDALONE=0); a real Auth-issued token; the real Shipping mTLS endpoint (needs the team CA and an order client certificate).
-- The mTLS client module (`shipping_client.py`) is not yet used by the order routes; the cancel route still calls Shipping over plain HTTP when STANDALONE=0.
+- The mTLS client (`shipping_client.py`, image 2.1) is used by the cancel route to read the shipment status over HTTPS with a client certificate and the technical JWT (read-only scope). Cancelling a shipment at Shipping is not possible with this token.
 - Distributed Saga and Kafka events are not implemented in Order.
 - Gateway routing for `/orders` has not been tested.

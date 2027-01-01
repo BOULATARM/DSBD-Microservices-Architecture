@@ -1,0 +1,28 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: order-db-init
+  labels:
+    app: order
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app: order
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: order-db-init
+          image: postgres:17
+          env:
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              until pg_isready -h postgres-service -p 5432 -U postgres; do sleep 2; done
+              psql -h postgres-service -U postgres -tc "SELECT 1 FROM pg_database WHERE datname='orders_db'" | grep -q 1 || psql -h postgres-service -U postgres -c "CREATE DATABASE orders_db"
