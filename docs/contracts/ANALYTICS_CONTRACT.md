@@ -1,133 +1,85 @@
-# Analytics Service - Collective Integration Contract
+# Analytics Service — collective integration contract (2.0.0)
 
-## 1. Identification
+## 1. Identification and ownership
 
-- Owner: HAMROUDI Ayoub.
-- Repository: https://github.com/ayoub-hamroudi/MSOA-E-Commerce-Analytics
-- Image: `hamroudi/analytics-service:1.0.0`.
-- Verified public manifest: `sha256:b1be3dd8638c1b12a0332fffb34ce9644d9ccdce81eefdc159f31dc46dfb9363`.
-- Java17 / Spring Boot4.1.2 / Spring Kafka / JDBC / SQLite JDBC3.54.1.0.
-- Internal HTTP: `http://analytics-service:8087`; **no Gateway prefix**.
-- Status: source-audited, historical207passed/1ignored; focused new Catalog path only.
+Owner: **HAMROUDI Ayoub**. Source: https://github.com/ayoub-hamroudi/MSOA-E-Commerce-Analytics . Docker Hub: https://hub.docker.com/r/hamroudi/analytics-service . Version 2.0.0, tag v2.0.0, source commit `4b56a67ad8709bcc76d2fa2e8305fdcc5a793d64`. Pinned image: `hamroudi/analytics-service:2.0.0@sha256:eaede178e4d79975aae4b336096f095e64bf8dc90e6d70caa511ef250e7898c6`. `latest` is an alias; version1.0.0 is preserved. Java17 / Spring Boot4.1.2 / Kafka / JDBC / MySQL8.4.13. SQLite is absent from the runtime, retained only in offline transfer/archive tests.
 
-## 2. Responsibilities and source of truth
+Internal HTTP `http://analytics-service:8087`, API prefix `/analytics`. Compose publishes only loopback18097 by default; Kubernetes ClusterIP, one replica, no Ingress/NodePort/HPA. No complete microservice sources or historical datasets in this repository.
 
-Independent event journal, durable read models/CQRS projections, observed event
-statistics and price history. No direct access to Catalog or partner databases,
-no writes to their business data, no transactional Saga coordinator. REST is
-read-only; projections are populated from accepted Kafka events.
-The independent repository's `src/` and docs are authoritative.
+## 2. Responsibilities and architecture
 
-## 3. REST and errors
+Event flow: business producers → Kafka → domain validation → common SQL transaction → event journal/deduplication/projections in private MySQL. Query flow: client → reviewed API Gateway route → Analytics JWT authorization → MySQL. Ingestion does not depend on Gateway. No direct access to partner databases and no business writes to partners. Controller/service/repository layers expose observation reports, not a Saga coordinator, revenue authority or inventory truth.
 
-| GET path | Shape / condition |
+## 3. HTTP API and security
+
+All reports require `Authorization: Bearer <valid ADMIN JWT>`, even through direct Service access. HS256 only, standard Base64 signing key ≥32 decoded bytes, required exp/sub, textual ADMIN case-insensitive; no default role. Missing/invalid/expired token401, non-ADMIN403. `/analytics/status` and `/analytics/health` are public; `/analytics/invalid-events` is denied by default including ADMIN (raw reports require separate review). No invented OAuth scope or implicit acceptance of Catalog supplier opaque tokens.
+
+| GET | Meaning / parameters |
 |---|---|
-| /analytics/status | consumerRunning boolean and lifecycle-only explanation |
-| /analytics/stats | Catalog acceptedEvents/created/updated/deleted, receivedRecords by status, scope |
-| /analytics/event-types | ProductCreated/ProductUpdated/ProductDeleted counts |
-| /analytics/events | items of accepted unique events, limit/offset |
-| /analytics/invalid-events | rejected/legacy receipts and rawPayload under payload policy |
-| /analytics/products/{id}/prices | productId string, items(eventId,occurredAt,oldPrice,newPrice), limit/offset |
-| /analytics/auth/stats | Optional flag, loopback only |
-| /analytics/orders/stats, /events, /{uuid}/history | Optional flag, loopback only |
-| /analytics/shipping/stats, /events, /{uuid}/history | Optional flag, loopback only |
+| /analytics/status | Listener lifecycle; not proof of broker connectivity/zero lag |
+| /analytics/health | Authenticated database readiness/listeners, 200 or503 |
+| /analytics/stats, /event-types | Catalog observation counts, receipt statuses, scope |
+| /analytics/events | Unique accepted Catalog events, limit1..200 (default50), offset≥0 |
+| /analytics/products/{id}/prices | Observed decimal price history, same pagination; empty200 if absent |
+| /analytics/auth/stats | Optional report flag; UserCreated and supported historical auth observations |
+| /analytics/orders/stats, /events, /{uuid}/history | Optional flag, historical observations; cursor pagination |
+| /analytics/shipping/stats, /events, /{uuid}/history | Optional flag, observed states; origin may be NOT_OBSERVED |
+| /analytics/payments/stats, /events, /orders/{id}/history | Optional flag; SUCCESS/REFUNDED filter, limit1..100, positive beforeReceiptId |
+| /analytics/overview | Per-domain coverage; unavailable differs from zero |
+| /analytics/platform/events | domain/eventType/aggregateId/from/to/category/status, limit1..200, beforeReceiptId |
+| /analytics/platform/timeline | Required from/to, [from,to), maximum366 days, UTC buckets |
+| /analytics/platform/metrics | Durable receipt counters; lagAvailable=false |
+| /analytics/correlations/orders/{id} | Latest observed Order/Shipping/Payment or null; no financial truth |
 
-Default200; collectionslimit50(1..200),offset0(≥0). Orders/Shipping pagination:
-limit50(1..100), optional positivebeforeReceiptId cursor and canonicalUUID path.
-Invalid paging/types400; absent price history200 with emptyitems; unknown/disabled
-route404; unsupported method405; unhandled SQL error can be500. No uniform custom
-error JSON is promised. No REST mutation, reset endpoint, auth or CORS added.
+Invalid parameters400; disabled optional routes404 after authorization; unknown GET may404; unhandled SQL errors may500. Non-GET methods are denied by Security, no mutation/reset API. No custom uniform error body is promised. Optional reports require their REPORTS_ENABLED flags. Platform timestamps compare exact epoch second+nano, receipt DESC is not causal order. Category applies to Catalog snapshots, status to supported Order/Shipping/Payment states only. No raw client SQL sort.
 
-Example Catalog-only statistics after one full observed lifecycle:
-
+Example **illustrative**, not a claim of complete business data:
 ```json
-{"acceptedEvents":3,"created":1,"updated":1,"deleted":1,"receivedRecords":{"ACCEPTED":3,"DUPLICATE":0,"LEGACY_DEMO":0,"REJECTED":0},"scope":"Observed Catalog events only; not current catalog size, stock or revenue"}
+{"uniqueEventsObserved":2,"failedPayments":null,"currency":null,"financialSettlementVerified":false}
 ```
+The detailed response includes further fields; this is an excerpt, not the full schema. See authoritative independent source and docs.
 
-The health endpoint is **not** a broker-reachability/lag guarantee. Readiness and
-Compose health require HTTP plus consumerRunning=true; liveness isTCP to avoid
-restart loops on a temporary Kafka failure. Offset/receipt checks are separate.
+## 4. Kafka contract and domains
 
-## 4. Kafka ingestion, database and delivery
+Default enabled domain: catalog only. Existing broker/topic must exist. Bootstrap and every advertised broker address must resolve from the consumer namespace/network. String key/value, earliest for new groups, auto-commit=false, RECORD acknowledgement after SQL commit, concurrency1, missing-topics-fatal=true, no automatic topic creation. Separate topics/groups per enabled domain. No historical group resets.
 
-Default topiccatalog-events, groupcatalog-analytics-final-v1 in these new manifests;
-stable group must remain paired with its own volume. String key/value,
-auto.offset.reset=earliest, auto-commitfalse, ackRECORD, concurrency1,
-missing-topics-fataltrue and no automatic topic creation. Invalid records are
-classified, not silently converted into business events.
+Versioned envelope: schemaVersion, UUID eventId, eventType, occurredAt Instant, source, aggregateType, aggregateId, data. Key must agree with aggregateId. Source/type/snapshot consistency and canonical fingerprints are validated. Coordinates unique(topic,partition,offset); same UUID/canonical payload on a new offset is DUPLICATE, contradictory content is REJECTED. Persistent SQL errors stop consumption without skipping the failed record; recover storage then explicitly restart. Upstream best effort, no distributed exactly-once.
 
-Catalog accepts the v1 envelope and unchanged six-field snapshots above. UUID
-eventId, source/type/key/identity and before/after coherence are validated.
-BigDecimal prices are stored as decimalTEXT for price history. DuplicateeventId
-with same normalized content does not reapply effects; conflicting content is
-rejected. Topic/partition/offset coordinates prevent replaying the same receipt
-into the same DB. New group+new DB is required for an independent fresh replay.
+| Domain | Contract / actual validation | Collective status |
+|---|---|---|
+| Catalog | ProductCreated/Updated/Deleted, source catalog-service, Product; before/after six-field Product snapshots; key=id | Real image2.1.0 CRUD→Kafka→MySQL validated in ANA02 |
+| Auth | UserCreated, source auth-service, User, after id/role/createdAt; old UserRegistered/LoginSucceeded/LoginFailed still supported | Real registration and ADMIN/CUSTOMER tokens validated; real producer does not emit login events |
+| Shipping | ShipmentCreated/ShipmentUpdated, source shipping-service, Shipment, real before/after; no fabricated changeOrigin | Contract-adapted Kafka tests; full business producer path unconfirmed |
+| Payment | payments-events, source payments-service, PaymentCompleted/SUCCESS and PaymentRefunded/REFUNDED; key/aggregateId=orderId; data.after orderId/amount/status only | Kafka contract tests; Payment→Order remains Authorization-limited; no paymentId/currency/before invented |
+| Order | Historical OrderCreated/StatusChanged/Cancelled projections retained | BLOCKED: current collective Order contract still states no Kafka producer |
+| Inventory | No confirmed event contract | BLOCKED; no fake consumer |
 
-SQLite path`/app/data/analytics.db`, private named volume/PVC, Hikari pool1;
-foreign_keysON. Atomic migrationsV1global journal/V2Auth/V3Orders/V4Shipping run
-before listeners. Empty databases initialize automatically; legacy migrations
-require explicit authorized-copy opt-in. Checksums/schema/integrity are checked;
-manual migration-file changes or unexpected schema fail startup, never reset data.
-SQLite commit precedes Kafka offset commit; re-reading is possible and handled by
-deduplication. No distributed exactly-once, no Outbox recovery for events never
-published, no HA. Kafka receipt order is not authoritative business chronology.
+Production opt-in requires responsible owner confirmation, matching topic and distinct group; test mode enforces isolated topic/group prefixes. Enabling an env flag alone does not certify a producer.
 
-## 5. Domain compatibility matrix
+## 5. MySQL, migration and persistence
 
-| Domain | Released Analytics expects | Current collective contract | Status |
-|---|---|---|---|
-| Catalog | ProductCreated/Updated/Deleted, Product, sourcecatalog-service | Same v1 envelope/snapshots/key | Compatible; focused runtime test |
-| Auth | UserRegistered with exactly{id,role}; LoginSucceeded/Failed | UserCreated with{id,role,createdAt}; no login events | **Incompatible** |
-| Orders | OrderCreated, OrderStatusChanged, OrderCancelled; exactdata.before/after/changeOrigin; id/status/total/standalone | Producer/event contract not confirmed by owner | Unverified |
-| Shipping | ShipmentCreated/ShipmentStatusChanged; exactdata includeschangeOrigin | ShipmentCreated/ShipmentUpdated; data lackschangeOrigin | **Incompatible**, including creation shape |
+MySQL8.4.13, private `analytics_db`, InnoDB/utf8mb4 binary comparisons, persistent volume. Runtime `analytics_runtime` has SELECT/INSERT/UPDATE/DELETE; `analytics_migrator` owns DDL for Analytics only. TLS VERIFY_IDENTITY with private server certificate and PKCS12 trusted CA. No DB host port in these configs. Root is bootstrap only.
 
-Enabling incompatible sources would quarantine/reject them, not produce correct
-statistics. No adapter or partner schema change is hidden in this PR. The baseline
-therefore enables **catalog only**. Coordinated producer/consumer versioning and
-new isolated tests are required before enabling the other domains.
-Auth and Shipping examples in their source-owned docs were read for this audit;
-historical fixtures passing tests do not prove current producer interoperability.
+Migrations V1–V3 in the image, separate Job/Compose service. Application verifies schema/checksums/FKs and refuses fallback. Journal, receipt dedup, Catalog/Auth/Order/Shipping/Payment projections, serialized ingestion guard and import provenance; 12 tables/11 FKs. Exact decimal strings, original JSON/UUID/Instants retained; derived epoch/nanos for time filters.
 
-## 6. Security and opt-in gates
+ANA02 approved Livraison V4 was migrated without loss: 10 unique events,13 receipts,49 rows across8 data tables; old4 migration records preserved in import provenance. Payment starts empty. **No private source/dump/backup is included**. Use an owner-approved consistent copy and the independent repository's transactional `tools/migration/sqlite_to_mysql.py`; it refuses unrecognized nonempty targets, verifies all columns, rolls back errors and checks repeat imports without duplication. Source history is not regenerated from expired topics.
 
-No coordinated JWT/OAuth authorization is implemented in Analytics. Do not expose
-this API publicly or through the Gateway. Local Compose ports bind127.0.0.1;
-Kubernetes service is ClusterIP, with no Ingress/NodePort here. This alone is not
-an authorization boundary against untrusted in-cluster clients.
+## 6. Variables and secrets
 
-Catalog-only image runsSERVER_ADDRESS=0.0.0.0 for container reachability. Optional
-Auth/Orders/Shipping report flags require a loopbackserver address; mode=test also
-requires isolated topic/group prefixes. These guards remain unchanged. Production
-mode confirmations are operator assertions, not automatic producer detection.
-Payload policies redact Auth/Order/Shipping quarantines; Catalog invalid payloads
-can be returned by the API. Logs/DB access still need a confidentiality policy.
+Common: SPRING_PROFILES_ACTIVE=mysql, ANALYTICS_MYSQL_URL/USER, ANALYTICS_MYSQL_MIGRATE=false, KAFKA_BOOTSTRAP_SERVERS, ANALYTICS_TOPIC/GROUP_ID, ANALYTICS_CONSUMER_ENABLED, ANALYTICS_ENABLED_DOMAINS.
 
-## 7. Configuration and dependencies
+Private configtree files: ANALYTICS_MYSQL_PASSWORD, ANALYTICS_MYSQL_TRUSTSTORE_PASSWORD, ANALYTICS_JWT_SECRET_BASE64. Match the actual Auth signing bytes (`Base64(UTF8(raw Auth key))` for the audited Auth configuration), never a different randomly generated cross-service key. No real secret in Git or image. Truststore URL file:/run/mysql-trust/truststore.p12. DDL identity/password file is separate.
 
-Required reachable broker/topic. Variables: KAFKA_BOOTSTRAP_SERVERS,
-ANALYTICS_TOPIC, ANALYTICS_GROUP_ID, ANALYTICS_DATABASE_URL,
-ANALYTICS_CONSUMER_ENABLED, ANALYTICS_ENABLED_DOMAINS, SERVER_ADDRESS, ANALYTICS_PORT.
-The new deployment fixesenabledDomains=catalog; adding domains requires an explicit
-reviewed override and compatible contracts, not merely a boolean env change.
+Domain env prefixes ANALYTICS_AUTH_*, ANALYTICS_SHIPPING_*, ANALYTICS_PAYMENTS_* include TOPIC/GROUP_ID/MODE/PRODUCER_READY/TOPIC_CONFIRMED/REPORTS_ENABLED. Orders uses singular ANALYTICS_ORDER_TOPIC/GROUP_ID but plural ANALYTICS_ORDERS_MODE/PRODUCER_READY/TOPIC_CONFIRMED/REPORTS_ENABLED. Optional reports do not require pretending a live producer exists.
 
-Auth optional: ANALYTICS_AUTH_TOPIC/GROUP_ID/MODE/PRODUCER_READY/TOPIC_CONFIRMED/REPORTS_ENABLED.
-Orders topic/group variables are ANALYTICS_ORDER_TOPIC/GROUP_ID, while settings
-use ANALYTICS_ORDERS_MODE/PRODUCER_READY/TOPIC_CONFIRMED/REPORTS_ENABLED.
-Shipping uses ANALYTICS_SHIPPING_* equivalents. Never share groups between domains.
+## 7. Deployment and Gateway
 
-## 8. Deployment and persistence
+Use `compose.analytics-mysql.yaml` for Analytics alone. Combined final Compose changes only Analytics and its new MySQL services/network/secrets; Catalog2.1.0/PostgreSQL and Gateway/partners retain their settings. Historical LAB4/LAB8/LAB9 configs remain unchanged. New Kubernetes base `kubernetes/analytics`, isolated overlay `kubernetes/analytics-final` namespace dsbd-analytics-final. Provision namespace-local Secrets and successful migration before application readiness; DNS alias handles default broker metadata advertised as kafka. If metadata advertises a different name, configure it explicitly rather than assuming bootstrap is enough.
 
-Public1.0.0, UID10001, port8087, persistent volume/app/data. Kubernetes **one replica**,
-Recreate strategy, RWO PVC; no HPA. Even RWO can permit multiple same-node mounts:
-it does not make multi-instance SQLite validated. No source code or historical DB
-is bundled into this collective repository; only image/deployment contracts.
+No public Gateway route enabled. Current collective discovery has no analytics prefix/host in allowlists. Proposed reviewed route: prefix analytics → analytics-service, backend base `http://analytics-service:8087/analytics` because proxy strips the first segment. Add both logical prefix and host allowlist only after owner approval; preserve other mappings and Authorization header. Backend JWT remains mandatory. Isolated Gateway forwarding200/401/403 was validated in ANA02, not in the collective runtime.
 
-## 9. Validation and limitations
+## 8. Validation and limitations
 
-Historical207tests passed, one authorized historical-backup test ignored; real
-isolated Kafka suites covered all four domains with synthetic producers. Those
-results do not validate new Auth/Shipping contracts. New focused runtime evidence
-and Docker/Kubernetes validation scope: [integration report](../CATALOG_ANALYTICS_INTEGRATION.md).
-Metrics count observed accepted events, never full current Catalog, stock,
-collected revenue or completeness beyond Kafka retention. No public dashboard,
-collective authentication, provider alignment or Saga completion is claimed.
+228 consolidated tests passed in ANA02,0 failures/errors/skips; real MySQL/Kafka, real Compose and isolated Kubernetes; actual Catalog/Auth producers, Shipping/Payment contract fixtures. New publication/template checks are in [ANA03 delivery](../ANALYTICS_ANA03_DELIVERY.md), distinguished from historical tests. No full collective acceptance claimed.
+
+Replay requires retained Kafka records/new DB+groups or a frozen journal copy and bounded source-matching topics. Multi-topics for one domain in one journal pass is unsupported. No operational historical cutover, offsets reset, financial settlement assertion or Saga completion. Production Gateway/secret/PKI and full partner flows need collective acceptance.

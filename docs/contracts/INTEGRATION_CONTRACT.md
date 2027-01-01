@@ -307,16 +307,18 @@ contract documentation phase.
 
 See [Catalog](CATALOG_CONTRACT.md), [Analytics](ANALYTICS_CONTRACT.md) and
 [targeted deployment evidence](../CATALOG_ANALYTICS_INTEGRATION.md).
-Catalog owns catalog_db/catalog; Analytics owns an independent SQLite read model.
+Catalog owns catalog_db/catalog; Analytics2.0.0 owns an independent MySQL8.4.13 read model (SQLite1.0 archived).
 Their code remains outside this collective repository. Published version tags
-are catalog2.0.0 and analytics1.0.0, with public digests recorded in the contracts.
+are Catalog2.1.0 and Analytics2.0.0, with public digests recorded in the contracts.
 
-The implemented CQRS-style read model covers accepted Catalog events. It is not
-the proposed collective dashboard or a globally validated Saga. Auth emits
-UserCreated while Analytics expects UserRegistered; Shipping lacks changeOrigin
-and uses ShipmentUpdated rather than ShipmentStatusChanged. These source-audited
-contracts are preserved, not silently rewritten. Their Analytics domains remain off.
-Orders' current producer requires owner confirmation.
+Analytics2.0.0 preserves Catalog/Auth/Order/Shipping history and adds Payment
+observations, common journal/deduplication and secured multidomain reports.
+UserCreated and real ShipmentUpdated shapes are now supported; the earlier
+consumer mismatch is resolved in Analytics without rewriting partner contracts.
+Only Catalog/Auth actual producer paths were exercised in isolation. Shipping/
+Payment contract tests are not a collective business E2E; Order Kafka and Inventory
+remain blocked. This is not a globally validated Saga/dashboard or financial truth.
+See the updated Analytics contract and ANA03 delivery for exact activation gates.
 
 CAT01 Catalog2.1.0 implements Auth opaque token introspection over verified HTTPS,
 products:write and ownership using authenticated client_id. Legacy user JWT remains
@@ -343,3 +345,20 @@ pointing to kafka.default.svc.cluster.local, covering metadata-advertised kafka.
 The Auth HTTPS FQDN must be covered by its certificate SAN, with trusted CA and
 Resource Server credentials projected into the Catalog namespace. No Secrets
 are shared implicitly across namespaces. No Analytics manifests are changed.
+
+## ANA03 Analytics MySQL / authorization boundary
+
+Kafka ingestion is independent of Gateway. Runtime is MySQL-only, private TLS DB,
+DDL migration identity separate from CRUD runtime, one replica and persistent PVC.
+Reports require valid HS256 ADMIN directly and through any future Gateway route;
+health/status only are public, raw invalid reports denied by default. Do not map
+OAuth scopes or Catalog supplier opaque tokens into ADMIN. New Gateway analytics
+prefix/host allowlist and exposure policy require collective review; Gateway
+source/config remains unchanged in this contribution. The targeted isolated
+Gateway200/401/403 proof does not authorize a public collective route.
+
+Historical LAB4/LAB8/LAB9 assets are preserved. Use the dedicated new Analytics
+Compose/namespace; no automatic migration of an old SQLite volume or existing
+consumer group is performed. No private history, dump, secret or complete service
+source is included. Analytics2.0.0 digest and independent commit are recorded in
+its contract and the ANA03 delivery note. Collective merge requires review.
