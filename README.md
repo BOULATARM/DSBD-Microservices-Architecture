@@ -32,7 +32,7 @@ repository and Docker image.
 | Shipping | https://github.com/BOULATARM/Shipping-Service | mouadboulatar/dsbd-shipping:1.0.0 |
 | Catalog | https://github.com/ayoub-hamroudi/MSOA-E-Commerce-Catalog | hamroudi/catalog-service:2.1.0 |
 | Analytics | https://github.com/ayoub-hamroudi/MSOA-E-Commerce-Analytics | hamroudi/analytics-service:2.0.0 |
-| Order | https://github.com/Rachida-aitsiali/msoa-order-service | rachidaaitsiali/orders-service:2.1 |
+| Order | https://github.com/Rachida-aitsiali/msoa-order-service | rachidaaitsiali/orders-service:2.2 |
 | Inventory | To be provided by its maintainer | Pending confirmation |
 | Payment | https://github.com/Jadevlpr/microservice-payment-service-jee | jadevlpr/payment-service:2.0-labs |
 

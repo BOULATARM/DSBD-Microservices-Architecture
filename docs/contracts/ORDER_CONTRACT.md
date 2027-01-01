@@ -6,7 +6,7 @@
 - Service: orders-service
 - Status: confirmed by owner (standalone mode validated, see section 9)
 - Independent repository: https://github.com/Rachida-aitsiali/msoa-order-service
-- Final Docker image: rachidaaitsiali/orders-service:2.1
+- Final Docker image: rachidaaitsiali/orders-service:2.2
 - Historical internal address: http://orders-service:8084
 - Gateway prefix: /orders
 
@@ -145,7 +145,7 @@ HS256 token issued by Auth (claims sub, role, exp). Order checks the signature w
 
 ### 9.3 Configuration variable names (no values)
 
-DATABASE_URL (built from Secret `postgres-secret`, key POSTGRES_PASSWORD), JWT_SECRET, JWT_ALGORITHM, JWT_USER_CLAIM, JWT_ROLE_CLAIM, JWT_ADMIN_ROLE, STANDALONE, USE_GRPC, CATALOG_URL, INVENTORY_URL, SHIPPING_URL, SHIPPING_MTLS_URL, SHIPPING_CLIENT_CERT, SHIPPING_CLIENT_KEY, SHIPPING_CA_CERT, ORDER_SERVICE_JWT_SECRET (Secret `order-shipping-jwt-secret`, optional), client certificate Secret `order-mtls-client` (keys tls.crt and tls.key) and CA Secret `lab9-mtls-ca` (key ca.crt) (optional).
+DATABASE_URL (built from Secret `postgres-secret`, key POSTGRES_PASSWORD), JWT_SECRET, JWT_ALGORITHM, JWT_USER_CLAIM, JWT_ROLE_CLAIM, JWT_ADMIN_ROLE, STANDALONE, USE_GRPC, CATALOG_URL, INVENTORY_URL, INVENTORY_RETRIES, INVENTORY_BACKOFF, SHIPPING_URL, SHIPPING_MTLS_URL, SHIPPING_CLIENT_CERT, SHIPPING_CLIENT_KEY, SHIPPING_CA_CERT, ORDER_SERVICE_JWT_SECRET (Secret `order-shipping-jwt-secret`, optional), client certificate Secret `order-mtls-client` (keys tls.crt and tls.key) and CA Secret `lab9-mtls-ca` (key ca.crt) (optional).
 
 ### 9.4 Database initialization
 
@@ -158,3 +158,16 @@ Order owns the PostgreSQL database `orders_db`. Create it with the Job `kubernet
 - The mTLS client (`shipping_client.py`, image 2.1) is used by the cancel route to read the shipment status over HTTPS with a client certificate and the technical JWT (read-only scope). Cancelling a shipment at Shipping is not possible with this token.
 - Distributed Saga and Kafka events are not implemented in Order.
 - Gateway routing for `/orders` has not been tested.
+
+### 9.6 Inventory integration (image 2.2)
+
+Order follows the Inventory TEAM-CONTRACT (REST):
+
+- `POST /api/inventory/reserve` and `POST /api/inventory/release` receive `{"orderId": "...", "items": [{"productId": int, "quantity": int}]}` and nothing else.
+- The `orderId` is created before the reservation and is the order id returned to the client. The same value is reused for retries, for the compensation (database failure after a reservation) and for the cancellation.
+- Retries: 3 attempts with a short growing delay on network errors, HTTP 5xx and the codes RESERVATION_RETRY / RELEASE_RETRY.
+- Errors: a 4xx answer on reserve (for example insufficient stock) gives HTTP 409 to the client and no order is created. A 404 on release means nothing was reserved for this order: the cancellation continues.
+- Integration configuration (`kubernetes/order/deployment.yaml`): STANDALONE=0, USE_GRPC=0 (the gRPC availability check is advisory; the reservation itself refuses when stock is missing), INVENTORY_URL=http://inventory-service:8083, CATALOG_URL=http://catalog-service:8082.
+- With STANDALONE=0 the cancel route also reads the shipment status through the mTLS client, so the Secrets `order-mtls-client`, `lab9-mtls-ca` and `order-shipping-jwt-secret` must exist.
+
+Evidence: `test_inventory.py` (10/10) runs Order against a fake Inventory and Catalog that follow the contract, with PostgreSQL. A test against the real Inventory service is still to be done once it is attached to the shared network. Order sends no token to Inventory because the TEAM-CONTRACT defines no authentication for these routes; the draft OAuth2 scope `inventory:write` must be confirmed by the Inventory owner.

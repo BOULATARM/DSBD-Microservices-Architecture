@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: order
-          image: rachidaaitsiali/orders-service:2.1
+          image: rachidaaitsiali/orders-service:2.2
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -43,9 +43,13 @@ spec:
             - name: JWT_ADMIN_ROLE
               value: "ADMIN"
             - name: STANDALONE
-              value: "1"
+              value: "0"
             - name: USE_GRPC
               value: "0"
+            - name: INVENTORY_URL
+              value: "http://inventory-service:8083"
+            - name: CATALOG_URL
+              value: "http://catalog-service:8082"
             - name: SHIPPING_MTLS_URL
               value: "https://shipping-mtls-service:9443"
             - name: SHIPPING_CLIENT_CERT
