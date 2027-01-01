@@ -2,9 +2,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: analytics-deployment
-  labels:
-    app: analytics
-    app.kubernetes.io/part-of: dsbd-catalog-analytics
 spec:
   replicas: 1
   strategy:
@@ -28,14 +25,26 @@ spec:
           type: RuntimeDefault
       containers:
       - name: analytics
-        image: hamroudi/analytics-service:1.0.0
+        image: hamroudi/analytics-service:2.0.0@sha256:eaede178e4d79975aae4b336096f095e64bf8dc90e6d70caa511ef250e7898c6
         imagePullPolicy: IfNotPresent
         ports:
         - name: http
           containerPort: 8087
         envFrom:
         - configMapRef:
-            name: analytics-config
+            name: analytics-mysql-config
+        volumeMounts:
+        - name: config
+          mountPath: /run/analytics-config
+          readOnly: true
+        - name: trust
+          mountPath: /run/mysql-trust
+          readOnly: true
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
         resources:
           requests:
             cpu: 100m
@@ -43,35 +52,30 @@ spec:
           limits:
             cpu: 750m
             memory: 512Mi
-        securityContext:
-          allowPrivilegeEscalation: false
-          capabilities:
-            drop:
-            - ALL
-        volumeMounts:
-        - name: data
-          mountPath: /app/data
         startupProbe:
           tcpSocket:
             port: http
           periodSeconds: 5
           failureThreshold: 60
         readinessProbe:
-          exec:
-            command:
-            - /bin/sh
-            - -ec
-            - curl --fail --silent --show-error http://127.0.0.1:8087/analytics/status
-              | grep -Eq '"consumerRunning"[[:space:]]*:[[:space:]]*true'
+          httpGet:
+            path: /analytics/health
+            port: http
           periodSeconds: 10
-          timeoutSeconds: 4
+          timeoutSeconds: 8
         livenessProbe:
           tcpSocket:
             port: http
           periodSeconds: 15
-          timeoutSeconds: 3
-          failureThreshold: 6
       volumes:
-      - name: data
-        persistentVolumeClaim:
-          claimName: analytics-data
+      - name: trust
+        secret:
+          secretName: analytics-mysql-trust
+          defaultMode: 288
+          items:
+          - key: truststore.p12
+            path: truststore.p12
+      - name: config
+        secret:
+          secretName: analytics-runtime-config
+          defaultMode: 288

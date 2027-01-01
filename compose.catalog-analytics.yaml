@@ -87,35 +87,36 @@ services:
     stop_grace_period: 35s
     restart: unless-stopped
   analytics:
-    image: hamroudi/analytics-service:1.0.0
+    image: hamroudi/analytics-service:2.0.0@sha256:eaede178e4d79975aae4b336096f095e64bf8dc90e6d70caa511ef250e7898c6
     pull_policy: if_not_present
     environment:
+      SPRING_PROFILES_ACTIVE: mysql
       SERVER_ADDRESS: 0.0.0.0
-      ANALYTICS_PORT: '8087'
-      ANALYTICS_DATABASE_URL: jdbc:sqlite:/app/data/analytics.db
-      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
-      ANALYTICS_TOPIC: ${CATALOG_EVENTS_TOPIC:-catalog-events}
-      ANALYTICS_GROUP_ID: ${ANALYTICS_GROUP_ID:-catalog-analytics-final-v1}
+      SPRING_CONFIG_IMPORT: configtree:/run/analytics-config/
+      ANALYTICS_MYSQL_URL: jdbc:mysql://analytics-mysql:3306/analytics_db?sslMode=VERIFY_IDENTITY
+      ANALYTICS_MYSQL_USER: analytics_runtime
+      ANALYTICS_MYSQL_TRUSTSTORE_URL: file:/run/mysql-trust/truststore.p12
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Reachable Kafka endpoint
+        required}
       ANALYTICS_ENABLED_DOMAINS: catalog
+      ANALYTICS_GROUP_ID: ${ANALYTICS_GROUP_ID:-catalog-analytics-mysql-v2}
       ANALYTICS_CONSUMER_ENABLED: 'true'
+      ANALYTICS_MYSQL_MIGRATE: 'false'
+      ANALYTICS_TOPIC: ${ANALYTICS_TOPIC:-catalog-events}
+      JAVA_TOOL_OPTIONS: -Xms48m -Xmx160m -XX:MaxMetaspaceSize=128m -XX:ActiveProcessorCount=1
     volumes:
-    - analytics_data:/app/data
+    - ${ANALYTICS_RUNTIME_CONFIG_DIR:?Private configtree directory required}:/run/analytics-config:ro
+    - ${ANALYTICS_MYSQL_TRUST_DIR:?Private trust directory required}:/run/mysql-trust:ro
     networks:
     - application
     - events
+    - analytics_database
     ports:
     - 127.0.0.1:${ANALYTICS_HTTP_PORT:-18097}:8087
-    healthcheck:
-      test:
-      - CMD-SHELL
-      - curl --fail --silent --show-error http://127.0.0.1:8087/analytics/status |
-        grep -Eq '"consumerRunning"[[:space:]]*:[[:space:]]*true'
-      start_period: 45s
-      interval: 10s
-      timeout: 4s
-      retries: 12
+    depends_on:
+      analytics-migrate:
+        condition: service_completed_successfully
     mem_limit: 512m
-    restart: unless-stopped
   gateway-catalog-analytics:
     profiles:
     - gateway-integration
@@ -162,6 +163,68 @@ services:
       catalog-postgres:
         condition: service_healthy
     restart: 'no'
+  analytics-mysql:
+    image: mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
+    environment:
+      MYSQL_DATABASE: analytics_db
+      MYSQL_USER: analytics_migrator
+      MYSQL_PASSWORD_FILE: /run/secrets/migrator-password
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/root-password
+    secrets:
+    - root-password
+    - migrator-password
+    - source: runtime-password
+      target: /run/analytics-bootstrap/runtime-password
+    volumes:
+    - analytics_mysql_v2:/var/lib/mysql
+    - ./docker/final/analytics-mysql/10-runtime-user.sh:/docker-entrypoint-initdb.d/10-runtime-user.sh:ro
+    - ${ANALYTICS_MYSQL_TLS_DIR:?Private TLS directory required}:/run/mysql-tls:ro
+    command:
+    - --require-secure-transport=ON
+    - --ssl-ca=/run/mysql-tls/ca.crt
+    - --ssl-cert=/run/mysql-tls/tls.crt
+    - --ssl-key=/run/mysql-tls/tls.key
+    networks:
+    - analytics_database
+    healthcheck:
+      test:
+      - CMD
+      - mysqladmin
+      - ping
+      - -h
+      - 127.0.0.1
+      - --silent
+      interval: 10s
+      timeout: 3s
+      retries: 30
+    mem_limit: 768m
+    stop_grace_period: 90s
+  analytics-migrate:
+    image: hamroudi/analytics-service:2.0.0@sha256:eaede178e4d79975aae4b336096f095e64bf8dc90e6d70caa511ef250e7898c6
+    pull_policy: if_not_present
+    entrypoint:
+    - java
+    - -Dloader.main=com.msoa.analytics.persistence.MySqlMigrationMain
+    - -cp
+    - /app/analytics-service.jar
+    - org.springframework.boot.loader.launch.PropertiesLauncher
+    environment:
+      ANALYTICS_MYSQL_URL: jdbc:mysql://analytics-mysql:3306/analytics_db?sslMode=VERIFY_IDENTITY
+      ANALYTICS_MYSQL_USER: analytics_migrator
+      ANALYTICS_MYSQL_PASSWORD_FILE: /run/secrets/migrator-password
+      ANALYTICS_MYSQL_TRUSTSTORE_URL: file:/run/mysql-trust/truststore.p12
+      ANALYTICS_MYSQL_TRUSTSTORE_PASSWORD_FILE: /run/secrets/trust-password
+    secrets:
+    - migrator-password
+    - trust-password
+    volumes:
+    - ${ANALYTICS_MYSQL_TRUST_DIR:?Private trust directory required}:/run/mysql-trust:ro
+    networks:
+    - analytics_database
+    depends_on:
+      analytics-mysql:
+        condition: service_healthy
+    restart: 'no'
 networks:
   application: {}
   catalog_database:
@@ -169,9 +232,12 @@ networks:
   events:
     external: true
     name: ${MICROSERVICES_NETWORK:-dsbd-final}
+  analytics_database:
+    internal: true
 volumes:
   catalog_postgres_data: {}
   analytics_data: {}
+  analytics_mysql_v2: {}
 secrets:
   catalog_admin_password:
     file: ${CATALOG_POSTGRES_ADMIN_PASSWORD_FILE:?Private PG admin password file required}
@@ -181,3 +247,11 @@ secrets:
     file: ${CATALOG_OAUTH_CLIENT_SECRET_FILE:?Private RS credential file required}
   catalog_oauth_ca:
     file: ${CATALOG_OAUTH_CA_FILE:?Trusted public CA file required}
+  root-password:
+    file: ${ANALYTICS_SECRETS_DIR:?Private secrets directory required}/root-password
+  migrator-password:
+    file: ${ANALYTICS_SECRETS_DIR:?Private secrets directory required}/migrator-password
+  runtime-password:
+    file: ${ANALYTICS_SECRETS_DIR:?Private secrets directory required}/runtime-password
+  trust-password:
+    file: ${ANALYTICS_SECRETS_DIR:?Private secrets directory required}/trust-password

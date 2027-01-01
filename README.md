@@ -17,7 +17,7 @@ repository and Docker image.
 - API Gateway: FastAPI
 - Containerization: Docker
 - Orchestration: Kubernetes
-- Databases: PostgreSQL and SQLite (Analytics read model)
+- Databases: PostgreSQL and MySQL 8.4.13 (Analytics read model)
 - Event streaming: Apache Kafka
 - Messaging: RabbitMQ
 - Reverse proxy and TLS: NGINX
@@ -31,7 +31,7 @@ repository and Docker image.
 | Auth | https://github.com/BOULATARM/Auth-Service | mouadboulatar/dsbd-auth:1.0.0 |
 | Shipping | https://github.com/BOULATARM/Shipping-Service | mouadboulatar/dsbd-shipping:1.0.0 |
 | Catalog | https://github.com/ayoub-hamroudi/MSOA-E-Commerce-Catalog | hamroudi/catalog-service:2.1.0 |
-| Analytics | https://github.com/ayoub-hamroudi/MSOA-E-Commerce-Analytics | hamroudi/analytics-service:1.0.0 |
+| Analytics | https://github.com/ayoub-hamroudi/MSOA-E-Commerce-Analytics | hamroudi/analytics-service:2.0.0 |
 | Order | https://github.com/Rachida-aitsiali/msoa-order-service | rachidaaitsiali/orders-service:2.1 |
 | Inventory | To be provided by its maintainer | Pending confirmation |
 | Payment | https://github.com/Jadevlpr/microservice-payment-service-jee | jadevlpr/payment-service:2.0-labs |
@@ -156,7 +156,7 @@ No microservice application sources are added here.
 
 `compose.catalog-analytics.yaml` is a dedicated deployment; it does not amend
 the historical LAB6/LAB8 Compose files. It expects an existing reachable Kafka
-network/broker, creates private Catalog PostgreSQL and Analytics SQLite volumes,
+network/broker, creates private Catalog PostgreSQL and Analytics MySQL volumes,
 and enables **Catalog observations only**. Optional Gateway configuration keeps
 Auth/Shipping entries and adds Catalog. Analytics has no public Gateway route.
 
@@ -170,12 +170,12 @@ short hostname while reaching Catalog across namespaces.
 See [deployment, targeted validation and remaining blockers](docs/CATALOG_ANALYTICS_INTEGRATION.md).
 **Do not describe this as full collective integration:** Catalog2.1.0 supports
 Auth opaque OAuth2 through verified HTTPS introspection. Production secrets and
-CA provisioning still require operator checks. Auth/Shipping event discrepancies
-with Analytics remain outside CAT01 and their consumers stay disabled.
+CA provisioning still require operator checks. Auth/Shipping discrepancies documented during CAT01 are addressed by Analytics 2.0.0;
+production activation still requires owner-confirmed topics and coordinated acceptance.
 Historical validation counts are not new collective tests.
 
 
-## CAT01 — Catalog PostgreSQL / Auth finalization
+## CAT01 â€” Catalog PostgreSQL / Auth finalization
 
 Catalog2.1.0 removes SQLite from its active implementation/image, uses real Auth
 opaque supplier introspection and preserves HS256 ADMIN CRUD and Kafka v1.
@@ -185,3 +185,26 @@ OAuth CA and credentials first; never deploy Analytics as part of this update.
 See [Catalog CAT01 delivery](docs/CATALOG_CAT01_VALIDATION.md) for actual tests,
 digests, commands and limits. The combined baseline Compose requires Auth TLS
 credentials now; partner services and their source/configurations are preserved.
+
+## ANA03 — Analytics 2.0.0 / MySQL / secured reports
+
+Owner HAMROUDI Ayoub. Independent source and Docker Hub links above remain unchanged.
+Use `compose.analytics-mysql.yaml` for Analytics alone, or the final combined Compose
+for both owned services. Historical LAB4/LAB8/LAB9 files and partner services are preserved.
+MySQL is private, TLS-required, persistent; DDL migration uses a separate account.
+The runtime is MySQL-only; no historical DB or source-code directory is included.
+
+Kubernetes: `kubernetes/analytics-final` deploys into a **new** isolated namespace,
+with MySQL/PVC, Secrets references, migration Job, one Analytics replica and probes.
+Provision secrets/CA first; Kafka must be reachable, including advertised metadata DNS.
+Do not apply the old combined overlay into a historical namespace as a migration shortcut.
+The old Analytics SQLite PVC definition is retained as an archive and is not mounted.
+
+[Analytics contract](docs/contracts/ANALYTICS_CONTRACT.md) and
+[deployment, validation and limits](docs/ANALYTICS_ANA03_DELIVERY.md).
+228 consolidated tests and real Compose/Kubernetes proofs are reused from ANA02;
+new ANA03 checks are distinguished explicitly. Reports require JWT ADMIN even when
+accessed directly. No public Analytics Gateway route is enabled: its prefix and
+host allowlist changes still require collective owner agreement. Order/Inventory
+remain blocked, Shipping/Payment collective paths unconfirmed. No full-platform
+acceptance or automatic PR merge is claimed.

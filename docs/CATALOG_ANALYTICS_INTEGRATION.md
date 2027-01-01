@@ -1,4 +1,4 @@
-> Historical initial integration evidence (Catalog2.0.0). Catalog security/deployment findings are superseded by [CAT01](CATALOG_CAT01_VALIDATION.md); Analytics findings remain unchanged.
+> Historical initial integration evidence (Catalog2.0.0). Catalog security/deployment findings are superseded by [CAT01](CATALOG_CAT01_VALIDATION.md); Analytics1.0 findings below are superseded by [ANA03](ANALYTICS_ANA03_DELIVERY.md); historical evidence remains archived.
 
 # Intégration Catalog et Analytics — bilan et déploiement
 
