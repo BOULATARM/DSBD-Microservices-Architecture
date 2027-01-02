@@ -1,0 +1,391 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory-service
+  labels:
+    inventory.dsbd/phase: apps
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: inventory-service
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app: inventory-service
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 35
+      containers:
+      - name: inventory-service
+        image: ghazlio00o/inventory-service:writer-5645373c9e88@sha256:b98ac5962b4f1ce367f219b59423c073f87a8e17d6315ffdf8b845b81ef0a724
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsUser: 1000
+          runAsNonRoot: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 200m
+            memory: 96Mi
+          limits:
+            memory: 320Mi
+            cpu: 750m
+        ports:
+        - containerPort: 8083
+        readinessProbe:
+          httpGet:
+            port: 8083
+            path: /health/ready
+          periodSeconds: 5
+          timeoutSeconds: 4
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            port: 8083
+            path: /health
+          initialDelaySeconds: 20
+          periodSeconds: 20
+          timeoutSeconds: 4
+          failureThreshold: 6
+        volumeMounts:
+        - name: writer
+          mountPath: /run/role
+          readOnly: true
+        startupProbe:
+          httpGet:
+            port: 8083
+            path: /health
+          initialDelaySeconds: 0
+          periodSeconds: 5
+          timeoutSeconds: 4
+          failureThreshold: 48
+        envFrom:
+        - configMapRef:
+            name: inventory-writer
+      volumes:
+      - name: writer
+        persistentVolumeClaim:
+          claimName: writer
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      nodeSelector:
+        kubernetes.io/arch: amd64
+        kubernetes.io/os: linux
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dashboard
+  labels:
+    inventory.dsbd/phase: apps
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dashboard
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: dashboard
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 35
+      containers:
+      - name: dashboard
+        image: ghazlio00o/inventory-service:python-5645373c9e88@sha256:ec8565455f732c6116947b62cd7383998c08e22c32ac8ad5ae172dc4ce71c320
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsUser: 1000
+          runAsNonRoot: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 50m
+            memory: 40Mi
+          limits:
+            memory: 160Mi
+            cpu: 750m
+        command:
+        - python
+        - dashboard/start.py
+        - api
+        ports:
+        - containerPort: 58114
+        env:
+        - name: INVENTORY_DOCKER
+          value: '1'
+        - name: LAB8_DB_PORT
+          value: '5432'
+        - name: LAB8_KAFKA_PORT
+          value: '9092'
+        readinessProbe:
+          tcpSocket:
+            port: 58114
+          periodSeconds: 5
+          timeoutSeconds: 4
+          failureThreshold: 3
+        volumeMounts:
+        - name: api
+          mountPath: /run/role
+          readOnly: true
+        livenessProbe:
+          tcpSocket:
+            port: 58114
+          periodSeconds: 20
+          timeoutSeconds: 4
+          failureThreshold: 6
+        startupProbe:
+          tcpSocket:
+            port: 58114
+          periodSeconds: 5
+          timeoutSeconds: 4
+          failureThreshold: 48
+          initialDelaySeconds: 0
+      volumes:
+      - name: api
+        persistentVolumeClaim:
+          claimName: api
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      nodeSelector:
+        kubernetes.io/arch: amd64
+        kubernetes.io/os: linux
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: publisher
+  labels:
+    inventory.dsbd/phase: apps
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: publisher
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: publisher
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 35
+      containers:
+      - name: publisher
+        image: ghazlio00o/inventory-service:python-5645373c9e88@sha256:ec8565455f732c6116947b62cd7383998c08e22c32ac8ad5ae172dc4ce71c320
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsUser: 1000
+          runAsNonRoot: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 50m
+            memory: 40Mi
+          limits:
+            memory: 160Mi
+            cpu: 750m
+        command:
+        - python
+        - dashboard/start.py
+        - outbox
+        env:
+        - name: INVENTORY_DOCKER
+          value: '1'
+        - name: LAB8_DB_PORT
+          value: '5432'
+        - name: LAB8_KAFKA_PORT
+          value: '9092'
+        volumeMounts:
+        - name: outbox
+          mountPath: /run/role
+          readOnly: true
+        readinessProbe:
+          exec:
+            command:
+            - python
+            - -c
+            - import os; os.access('/run/role/config',os.R_OK) or exit(1)
+          periodSeconds: 20
+          timeoutSeconds: 5
+      volumes:
+      - name: outbox
+        persistentVolumeClaim:
+          claimName: outbox
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      nodeSelector:
+        kubernetes.io/arch: amd64
+        kubernetes.io/os: linux
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: consumer
+  labels:
+    inventory.dsbd/phase: apps
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: consumer
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: consumer
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 35
+      containers:
+      - name: consumer
+        image: ghazlio00o/inventory-service:python-5645373c9e88@sha256:ec8565455f732c6116947b62cd7383998c08e22c32ac8ad5ae172dc4ce71c320
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsUser: 1000
+          runAsNonRoot: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 50m
+            memory: 40Mi
+          limits:
+            memory: 160Mi
+            cpu: 750m
+        command:
+        - python
+        - dashboard/start.py
+        - consumer
+        env:
+        - name: INVENTORY_DOCKER
+          value: '1'
+        - name: LAB8_DB_PORT
+          value: '5432'
+        - name: LAB8_KAFKA_PORT
+          value: '9092'
+        volumeMounts:
+        - name: consumer
+          mountPath: /run/role
+          readOnly: true
+        readinessProbe:
+          exec:
+            command:
+            - python
+            - -c
+            - import os; os.access('/run/role/config',os.R_OK) or exit(1)
+          periodSeconds: 20
+          timeoutSeconds: 5
+      volumes:
+      - name: consumer
+        persistentVolumeClaim:
+          claimName: consumer
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      nodeSelector:
+        kubernetes.io/arch: amd64
+        kubernetes.io/os: linux
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grpc
+  labels:
+    inventory.dsbd/phase: apps
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: grpc
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: grpc
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 35
+      containers:
+      - name: grpc
+        image: ghazlio00o/inventory-service:python-5645373c9e88@sha256:ec8565455f732c6116947b62cd7383998c08e22c32ac8ad5ae172dc4ce71c320
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsUser: 1000
+          runAsNonRoot: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 50m
+            memory: 40Mi
+          limits:
+            memory: 160Mi
+            cpu: 750m
+        command:
+        - python
+        - docs/lab4_grpc_demo.py
+        - --inventory-port
+        - '8083'
+        ports:
+        - containerPort: 50051
+        env:
+        - name: INVENTORY_DOCKER
+          value: '1'
+        readinessProbe:
+          tcpSocket:
+            port: 50051
+          periodSeconds: 5
+          timeoutSeconds: 4
+          failureThreshold: 3
+        livenessProbe:
+          tcpSocket:
+            port: 50051
+          periodSeconds: 20
+          timeoutSeconds: 4
+          failureThreshold: 6
+        startupProbe:
+          tcpSocket:
+            port: 50051
+          periodSeconds: 5
+          timeoutSeconds: 4
+          failureThreshold: 48
+          initialDelaySeconds: 0
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      nodeSelector:
+        kubernetes.io/arch: amd64
+        kubernetes.io/os: linux
