@@ -1,0 +1,170 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: inventory-default
+  labels:
+    inventory.dsbd/phase: storage
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+  ingress: []
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: inventory-db
+  labels:
+    inventory.dsbd/phase: storage
+spec:
+  podSelector:
+    matchExpressions:
+    - key: app
+      operator: In
+      values:
+      - db
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchExpressions:
+        - key: app
+          operator: In
+          values:
+          - bootstrap
+          - inventory-service
+          - publisher
+          - consumer
+          - dashboard
+    ports:
+    - port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: inventory-kafka
+  labels:
+    inventory.dsbd/phase: storage
+spec:
+  podSelector:
+    matchExpressions:
+    - key: app
+      operator: In
+      values:
+      - kafka
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchExpressions:
+        - key: app
+          operator: In
+          values:
+          - bootstrap
+          - publisher
+          - consumer
+          - kafka
+    ports:
+    - port: 9092
+  - from:
+    - podSelector:
+        matchExpressions:
+        - key: app
+          operator: In
+          values:
+          - kafka
+    ports:
+    - port: 9093
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: inventory-dashboard
+  labels:
+    inventory.dsbd/phase: storage
+spec:
+  podSelector:
+    matchExpressions:
+    - key: app
+      operator: In
+      values:
+      - dashboard
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchExpressions:
+        - key: app
+          operator: In
+          values:
+          - inventory-service
+    ports:
+    - port: 58114
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: inventory-inventory-service
+  labels:
+    inventory.dsbd/phase: storage
+spec:
+  podSelector:
+    matchExpressions:
+    - key: app
+      operator: In
+      values:
+      - inventory-service
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchExpressions:
+        - key: app
+          operator: In
+          values:
+          - grpc
+    - namespaceSelector:
+        matchLabels:
+          inventory.dsbd/access: client
+      podSelector:
+        matchExpressions:
+        - key: app
+          operator: In
+          values:
+          - gateway
+          - order
+    ports:
+    - port: 8083
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: inventory-grpc
+  labels:
+    inventory.dsbd/phase: storage
+spec:
+  podSelector:
+    matchExpressions:
+    - key: app
+      operator: In
+      values:
+      - grpc
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          inventory.dsbd/access: client
+      podSelector:
+        matchExpressions:
+        - key: app
+          operator: In
+          values:
+          - order
+    ports:
+    - port: 50051
