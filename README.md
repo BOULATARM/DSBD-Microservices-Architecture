@@ -33,7 +33,7 @@ repository and Docker image.
 | Catalog | https://github.com/ayoub-hamroudi/MSOA-E-Commerce-Catalog | hamroudi/catalog-service:2.1.0 |
 | Analytics | https://github.com/ayoub-hamroudi/MSOA-E-Commerce-Analytics | hamroudi/analytics-service:2.0.0 |
 | Order | https://github.com/Rachida-aitsiali/msoa-order-service | rachidaaitsiali/orders-service:2.2 |
-| Inventory | To be provided by its maintainer | Pending confirmation |
+| Inventory | https://github.com/ghazlio00o/inventory-service | ghazlio00o/inventory-service:writer-5645373c9e88 |
 | Payment | https://github.com/Jadevlpr/microservice-payment-service-jee | jadevlpr/payment-service:2.0-labs |
 
 Auth and Shipping release images are built locally.
@@ -135,7 +135,7 @@ service-owner responsibilities.
 | Catalog | [Catalog Contract](docs/contracts/CATALOG_CONTRACT.md) | Source-audited; Catalog-only integration |
 | Analytics | [Analytics Contract](docs/contracts/ANALYTICS_CONTRACT.md) | Source-audited; Catalog projection path |
 | Order | [Order Contract](docs/contracts/ORDER_CONTRACT.md) | Owner confirmed (standalone mode validated) |
-| Inventory | [Inventory Contract](docs/contracts/INVENTORY_CONTRACT.md) | Draft |
+| Inventory | [Inventory Contract](docs/contracts/INVENTORY_CONTRACT.md) | Owner-confirmed contract with documented integration limitations |
 | Payment | [Payment Contract](docs/contracts/PAYMENT_CONTRACT.md) | Draft |
 
 Shared architectural conventions are documented in the

@@ -23,7 +23,7 @@ integration requirements and validation responsibilities.
 | Catalog | HAMROUDI Ayoub | [Catalog](CATALOG_CONTRACT.md) | Source-audited / Catalog-only integrated path |
 | Analytics | HAMROUDI Ayoub | [Analytics](ANALYTICS_CONTRACT.md) | Source-audited / Catalog projection path |
 | Order | Rachida | [Order](ORDER_CONTRACT.md) | Owner confirmation required |
-| Inventory | To be confirmed | [Inventory](INVENTORY_CONTRACT.md) | Draft |
+| Inventory | Mohamed Amine GHAZLI | [Inventory](INVENTORY_CONTRACT.md) | Owner-confirmed contract with documented integration limitations |
 | Payment | To be confirmed | [Payment](PAYMENT_CONTRACT.md) | Draft |
 
 Shared rules:
