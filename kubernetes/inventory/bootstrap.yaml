@@ -1,0 +1,79 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bootstrap
+  labels:
+    inventory.dsbd/phase: bootstrap
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app: bootstrap
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 35
+      restartPolicy: Never
+      containers:
+      - name: bootstrap
+        image: ghazlio00o/inventory-service@sha256:a4343b19fc2de350ceabb089a86c4d2199c16f97d5216fa12033a79729880181
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsUser: 0
+          capabilities:
+            drop:
+            - ALL
+            add:
+            - CHOWN
+            - DAC_OVERRIDE
+            - FOWNER
+        resources:
+          requests:
+            cpu: 100m
+            memory: 40Mi
+          limits:
+            memory: 512Mi
+            cpu: 1500m
+        env:
+        - name: INVENTORY_DOCKER
+          value: '1'
+        - name: LAB8_DB_PORT
+          value: '5432'
+        - name: LAB8_KAFKA_PORT
+          value: '9092'
+        volumeMounts:
+        - name: owner
+          mountPath: /owner
+        - name: writer
+          mountPath: /roles/writer
+        - name: api
+          mountPath: /roles/api
+        - name: consumer
+          mountPath: /roles/consumer
+        - name: outbox
+          mountPath: /roles/outbox
+      volumes:
+      - name: owner
+        persistentVolumeClaim:
+          claimName: owner
+      - name: writer
+        persistentVolumeClaim:
+          claimName: writer
+      - name: api
+        persistentVolumeClaim:
+          claimName: api
+      - name: consumer
+        persistentVolumeClaim:
+          claimName: consumer
+      - name: outbox
+        persistentVolumeClaim:
+          claimName: outbox
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      nodeSelector:
+        kubernetes.io/arch: amd64
+        kubernetes.io/os: linux
