@@ -17,7 +17,7 @@ interfaces from proposed collective requirements.
 | Catalog | /catalog | http://catalog-service:8082 | Owner/source confirmed; focused path |
 | Analytics | None (not exposed) | http://analytics-service:8087 | Catalog read model only |
 | Order | /orders | http://orders-service:8084 | Historical |
-| Inventory | /inventory | To be confirmed | Pending |
+| Inventory | /inventory | http://inventory-service:8083 | Owner/source confirmed; collective E2E pending. |
 | Payment | /payments | To be confirmed | Pending |
 
 The Kubernetes static registry now contains Auth, Shipping and Catalog.
